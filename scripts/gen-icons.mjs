@@ -1,85 +1,68 @@
 /**
- * Draws the app icon, the iOS launch images and the notification badge.
+ * Makes the app icon, the iOS launch images and the notification badge.
  *
  *   node scripts/gen-icons.mjs
  *
- * The mark is the app itself: three plates, green on top, tilted the way they
- * are in the intro. Everything is written to /public.
+ * The mark is the shape from the app with one piece set aside for a bill.
+ * design/icon-shape.png is that shape, drawn by src/shape/stage.js. The small
+ * favicon is drawn flat from the same outline. Everything goes to /public.
  */
 import sharp from "sharp";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { edge, TAU } from "../src/shape/spring.js";
 
-const pub = join(dirname(fileURLToPath(import.meta.url)), "..", "public");
-mkdirSync(pub, { recursive: true });
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const pub = (name) => join(root, "public", name);
+const art = join(root, "design", "icon-shape.png");
+const GROUND = "#DDF5E6"; // the first frame of the app, so nothing changes colour on opening
 
-// The same turn as .deck.iso: rotateX(54deg) rotateZ(-36deg), seen flat on.
-const rad = (d) => (d * Math.PI) / 180;
-const [cz, sz, cx, sx] = [Math.cos(rad(-36)), Math.sin(rad(-36)), Math.cos(rad(54)), Math.sin(rad(54))];
-const TURN = [cz, sz * cx, -sz, cz * cx].map((n) => n.toFixed(4)).join(" ");
+const box = (w, h, background) => sharp({ create: { width: w, height: h, channels: 4, background } });
+const rect = (size, radius) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><rect width="${size}" height="${size}" rx="${radius}" fill="${GROUND}"/></svg>`);
 
-const W = 560;
-const H = 470;
-const THICK = 46;
-const GAP = 168;
-
-const PLATES = [
-  { face: "#FFFFFF", side: "#A9C6B7" },
-  { face: "#A6DBBD", side: "#5FA982" },
-  { face: "url(#top)", side: "#06402B" },
-];
-
-function plate({ face, side }, z) {
-  const rect = (dz, fill) =>
-    `<g transform="translate(0 ${(-dz * sx).toFixed(2)}) matrix(${TURN} 0 0)"><rect x="${-W / 2}" y="${-H / 2}" width="${W}" height="${H}" rx="104" fill="${fill}"/></g>`;
-  const edge = Array.from({ length: THICK / 2 }, (_, i) => rect(z - THICK + i * 2, side)).join("");
-  return edge + rect(z, face);
+/** The shape in the middle of a square. `fill` is how much of the width it takes. */
+async function icon(name, size, fill, corner = 0) {
+  const big = 1024;
+  const mark = await sharp(art).resize(Math.round(big * fill), Math.round(big * fill), { fit: "inside" }).toBuffer();
+  const full = await box(big, big, "#0000").composite([{ input: rect(big, big * corner) }, { input: mark }]).png().toBuffer();
+  await sharp(full).resize(size, size).png().toFile(pub(name));
 }
 
-/** Three plates, centred on 0,0. */
-const mark = (plates = PLATES) => plates.map((p, i) => plate(p, (i - 1) * GAP + THICK / 2)).join("");
+/** Android paints the badge in one colour, so only the outline counts. */
+async function badge(name, size) {
+  const mark = await sharp(art).resize(1000, 1000, { fit: "contain", background: "#0000" }).png().toBuffer();
+  const white = await box(1000, 1000, "#fff").composite([{ input: mark, blend: "dest-in" }]).png().toBuffer();
+  await sharp(white).resize(size, size).png().toFile(pub(name));
+}
 
-const DEFS = `<defs>
-  <linearGradient id="top" x1=".7" y1="0" x2=".3" y2="1">
-    <stop offset="0" stop-color="#12965F"/><stop offset=".5" stop-color="#0A6844"/><stop offset="1" stop-color="#084F35"/>
-  </linearGradient>
-  <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#E4F3EA"/><stop offset="1" stop-color="#CDEBD8"/>
-  </linearGradient>
-</defs>`;
-const svg = (w, h, body) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${DEFS}${body}</svg>`;
-const at = (x, y, scale, body) => `<g transform="translate(${x} ${y}) scale(${scale})">${body}</g>`;
-const icon = (scale, radius = 0, inset = 0) =>
-  svg(1024, 1024, `<rect x="${inset}" y="${inset}" width="${1024 - 2 * inset}" height="${1024 - 2 * inset}" rx="${radius}" fill="url(#bg)"/>${at(512, 512, scale, mark())}`);
+/** Part of the outline, from one angle to another, as a path. */
+function part(from, to, out) {
+  const mid = (from + to) / 2;
+  const at = (x, y) => `${(256 + x + Math.cos(mid) * out).toFixed(1)} ${(266 - y - Math.sin(mid) * out).toFixed(1)}`;
+  const points = Array.from({ length: 91 }, (_, i) => {
+    const a = from + ((to - from) * i) / 90;
+    const r = edge(a, [1, 0, 0]) * 1.12;
+    return at(Math.cos(a) * r, Math.sin(a) * r);
+  });
+  return `M${at(0, 0)}L${points.join("L")}Z`;
+}
+const [a, b] = [0.0, TAU * 0.24];
+const line = (color, d) => `<path d="${d}" fill="${color}" stroke="${color}" stroke-width="14" stroke-linejoin="round"/>`;
+writeFileSync(
+  pub("favicon.svg"),
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="${GROUND}"/>${line("#00613f", part(b, a + TAU, 0))}${line("#7BD9A9", part(a, b, 46))}</svg>`
+);
 
-const rounded = icon(0.96, 220, 40);
-const square = icon(0.98);
-// Android may crop this one to a circle, so the mark stays well inside.
-const maskable = icon(0.76);
-// Android paints badges in one colour, so the gaps are cut right through.
-const flat = (i, down, fill) => plate({ face: fill, side: "none" }, (i - 1) * 190 - down);
-const cut = [0, 1, 2].map((i) => (i ? flat(i, 92, "#000") : "") + flat(i, 0, "#fff")).join("");
-const badge = svg(1024, 1024, `<mask id="m">${at(512, 512, 1.22, cut)}</mask><rect width="1024" height="1024" fill="#fff" mask="url(#m)"/>`);
-
-const png = (source, size, name) =>
-  sharp(Buffer.from(source), { density: 72 }).resize(size, size).png().toFile(join(pub, name));
-const launch = (w, h) =>
-  sharp(Buffer.from(svg(w, h, `<rect width="${w}" height="${h}" fill="#EEF6F1"/>${at(w / 2, h / 2, w / 2600, mark())}`)))
-    .png({ palette: true, quality: 90 })
-    .toFile(join(pub, `apple-splash-${w}-${h}.png`));
-
-writeFileSync(join(pub, "favicon.svg"), rounded);
 await Promise.all([
-  png(rounded, 192, "pwa-192.png"),
-  png(rounded, 512, "pwa-512.png"),
-  png(maskable, 512, "maskable-512.png"),
-  png(square, 180, "apple-touch-icon.png"),
-  png(rounded, 48, "favicon-48.png"),
-  png(badge, 96, "badge-96.png"),
-  ...[[1290, 2796], [1179, 2556], [1284, 2778], [1170, 2532], [1125, 2436], [1242, 2208], [828, 1792], [750, 1334]].map(
-    ([w, h]) => launch(w, h)
+  icon("pwa-192.png", 192, 0.78, 0.22),
+  icon("pwa-512.png", 512, 0.78, 0.22),
+  icon("favicon-48.png", 48, 0.86, 0.22),
+  icon("apple-touch-icon.png", 180, 0.76),
+  icon("maskable-512.png", 512, 0.6), // Android may crop this one to a circle
+  badge("badge-96.png", 96),
+  ...[[1290, 2796], [1179, 2556], [1284, 2778], [1170, 2532], [1125, 2436], [1242, 2208], [828, 1792], [750, 1334]].map(([w, h]) =>
+    box(w, h, GROUND).png({ palette: true }).toFile(pub(`apple-splash-${w}-${h}.png`))
   ),
 ]);
-console.log("Icons written to", pub);
+console.log("Icons written to public/");

@@ -85,13 +85,28 @@ export default function App() {
     };
   }, [go]);
 
+  // The first screen is there at once, without a fade. 3D starts when it can be seen.
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    if (!screen || seen) return;
+    let id = requestAnimationFrame(() => {
+      id = requestAnimationFrame(() => {
+        setSeen(true);
+        shape.begin();
+      });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [screen, seen]);
+
   // The size of the phone, or of the frame around it on a laptop.
   useLayoutEffect(() => {
     const el = phone.current!;
     const read = () => {
       shape.measure();
-      setSize(`${el.clientWidth}x${el.clientHeight}`);
+      // Words can wrap differently once the font is in.
+      setSize(`${el.clientWidth}x${el.clientHeight} ${document.fonts.status}`);
     };
+    void document.fonts.ready.then(read);
     const watch = new ResizeObserver(read);
     watch.observe(el);
     return () => watch.disconnect();
@@ -99,6 +114,7 @@ export default function App() {
 
   // ---- sheets ----
   const openNow = useRef<SheetName | null>(null);
+  const [opened, setOpened] = useState(0); // every opening starts fresh, also while the last one slides away
   const open = useCallback((next: SheetName) => {
     const first = !openNow.current;
     openNow.current = next;
@@ -108,6 +124,7 @@ export default function App() {
       shape.show(amount(a), caption(a)); // it may have scrolled into the top bar
     }
     setSheet(next);
+    setOpened((n) => n + 1);
   }, [today]);
   const close = useCallback(() => {
     openNow.current = null;
@@ -171,7 +188,8 @@ export default function App() {
     if (state !== "granted") return;
     commit({ ...now.current, reminders: true });
     void remindInBackground(true);
-    void notify("Reminders are on", "Headroom will tell you before you run low.", "headroom-on");
+    // One at a time: today's own reminder says enough.
+    if (!reminderFor(now.current, today)) void notify("Reminders are on", "Headroom will tell you before you run low.", "headroom-on");
   };
 
   // ---- starting, and starting over ----
@@ -223,7 +241,7 @@ export default function App() {
   const introAnswer = again && (answer.state === "good" || answer.state === "low") ? answer : calc(example, today);
 
   return (
-    <div className={`phone ${covered ? "asking" : ""} ${snack ? "snacking" : ""}`} ref={phone}>
+    <div className={`phone ${seen ? "" : "starting"} ${covered ? "asking" : ""} ${snack ? "snacking" : ""}`} ref={phone}>
       <Today
         on={screen === "today"}
         covered={covered}
@@ -286,7 +304,7 @@ export default function App() {
         onStep={(n) => (n ? go(`q${n}`) : go("intro"))}
         onDone={finishSetup}
       />
-      <Sheet name={sheet && JSON.stringify(sheet)} onClose={close}>
+      <Sheet opened={sheet ? opened : 0} onClose={close}>
         {sheet?.kind === "spend" && (
           <AddSpend
             {...props}

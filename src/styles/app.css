@@ -32,9 +32,10 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 /* ---------- the number that sits on the shape ---------- */
 #glass{position:absolute;inset:0;z-index:6;pointer-events:none}
 #num{position:absolute;left:0;top:0;pointer-events:none;will-change:transform;color:#fff;text-align:center;width:300px;margin:-74px 0 0 -150px;height:148px;transition:opacity var(--effects),color 400ms}
-#num .big{font-size:100px;line-height:104px;font-weight:700;letter-spacing:-.05em;display:flex;justify-content:center}
+#num .big{font-size:100px;line-height:104px;font-weight:700;letter-spacing:-.05em;display:flex;justify-content:center;align-items:center;height:104px}
+#num .big>span{line-height:1.04em}
 #num .big.s{font-size:78px}#num .big.xs{font-size:62px}#num .big.xxs{font-size:46px}
-#num .cap{font-size:var(--cap,22px);line-height:1.27;font-weight:600}
+#num .cap{white-space:nowrap;font-size:var(--cap,22px);line-height:1.27;font-weight:600}
 .roll{display:inline-block;height:1.04em;overflow:hidden;padding:0 .04em;margin:0 -.04em}
 .roll b{display:block;font-weight:inherit;transition:transform 620ms cubic-bezier(.38,1.21,.22,1);transform:translateY(calc(var(--d)*-1.04em))}
 .roll b u{display:block;height:1.04em;line-height:1.04em;text-decoration:none}
@@ -66,7 +67,7 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 .stop.in .blob{transform:none;opacity:1}
 .grow{flex:1;min-width:0}
 .stop .amt{color:var(--on-surface-variant)}
-.stop .label,.stop .quiet,.row .label{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stop .label,.stop .quiet,.row .label{display:block}.stop .label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .stop.bad .quiet{color:var(--error)}
 /* ---------- navigation bar, FAB, snackbar ---------- */
 .nav{position:absolute;inset:auto 0 0;height:var(--nav);padding-bottom:var(--bottom);background:var(--surface-container);display:grid;grid-template-columns:repeat(3,1fr);z-index:3;transform:translateY(105%);transition:transform var(--spatial)}
@@ -84,6 +85,7 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 .scrim{position:absolute;inset:0;z-index:4;background:var(--stage);opacity:0;pointer-events:none;transition:opacity var(--effects-slow)}
 .scrim.on{opacity:1;pointer-events:auto}
 .sheet{position:absolute;inset:auto 0 0;z-index:9;background:var(--surface);border-radius:var(--xl2) var(--xl2) 0 0;padding:12px 16px calc(16px + var(--bottom));transform:translateY(105%);visibility:hidden;transition:transform var(--spatial),visibility 0s 500ms}
+.sheet{max-height:calc(100% - 8px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}.sheet::-webkit-scrollbar{display:none}
 .sheet.on{transform:none;visibility:visible;transition:transform var(--spatial)}
 .phone.asking #setup{opacity:0}.phone.asking #setup .hot{pointer-events:none}
 .duo{display:grid;grid-auto-flow:column;grid-auto-columns:1fr}
@@ -119,9 +121,9 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 /* ---------- intro and setup ---------- */
 #setup .key:not(.alt),#setup .group button:not(.on){background:var(--surface-lowest)}
 .ui{position:absolute;inset:0;z-index:8;pointer-events:none;opacity:0;transition:opacity var(--effects)}
-.ui.on{opacity:1}.ui.on .hot{pointer-events:auto}
+.ui.on{opacity:1}.starting .ui,.starting .scr{transition:none}.ui.on .hot{pointer-events:auto}
 .brand{position:absolute;top:var(--top);left:24px;height:56px;display:flex;align-items:center;font-weight:700;font-size:22px;letter-spacing:-.01em;color:var(--primary)}
-.skip{position:absolute;top:calc(var(--top) + 4px);right:12px;padding:0 14px}
+.btn.skip{position:absolute;top:calc(var(--top) + 4px);right:12px;padding:0 14px}
 .lines{position:absolute;left:24px;right:24px;top:calc(var(--top) + 68px)}
 .lines p{position:absolute;inset:0 0 auto}
 .lines span{display:inline-block;opacity:0;transform:translateY(22px);transition:opacity var(--effects-slow),transform var(--spatial-slow);transition-delay:calc(var(--k)*38ms);margin-right:.24em}
@@ -132,9 +134,10 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 #intro .foot{transform:translateY(24px);opacity:0;transition:transform var(--spatial-slow),opacity var(--effects-slow)}
 #intro.end .foot{transform:none;opacity:1}#intro:not(.end) .foot *{pointer-events:none}#intro.end .skip{opacity:0;pointer-events:none}
 .tagi{position:absolute;left:0;top:0;width:80px;margin:-14px 0 0 -40px;text-align:center;color:var(--on-primary-container);opacity:0;transition:opacity var(--effects-slow);z-index:6;pointer-events:none}
-.tagi.on{opacity:1}.tagi .i{width:28px;height:28px;margin:0 auto}.tagi em{display:block;font-style:normal;font-weight:600;font-size:14px;line-height:20px;opacity:0;transform:translateY(19px);transition:opacity var(--effects-slow)}.tagi.name em{opacity:1}
+.tagi.on{opacity:1}.tagi .i{width:28px;height:28px;margin:0 auto 6px}.tagi em{display:block;font-style:normal;font-weight:600;font-size:14px;line-height:20px;opacity:0;transform:translateY(19px);transition:opacity var(--effects-slow)}.tagi.name em{opacity:1}
 .ask{position:absolute;left:16px;right:16px;top:calc(var(--top) + 216px);text-align:center}
 .prog{position:absolute;top:var(--top);left:12px;right:28px;height:56px;display:flex;align-items:center;gap:12px}
+.prog .btn{flex:none}
 .prog>svg{flex:1;height:14px;overflow:visible}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:2px 0;margin:14px 4px 16px;text-align:center}
 .cal small{font-size:12px;color:var(--on-surface-variant);line-height:24px}
@@ -163,3 +166,15 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 /* a sheet can be pulled down by its top */
 .pull{touch-action:none;margin:-12px -16px 0;padding:12px 16px 0;cursor:grab}
 .sheet.held{transition:none}
+/* ---------- small phones: 320 wide, and short ones with the browser bars showing ---------- */
+.btn{white-space:nowrap}
+@media (max-width:340px){.head-s{font-size:22px;line-height:28px}.say .headline{font-size:24px;line-height:32px}.duo .btn,.btn.text{padding:0 8px}}
+@media (max-height:680px){.sheet .row{min-height:56px}}
+@media (max-height:600px){
+  .key{height:44px}.sum{font-size:36px;line-height:44px}.sum.long{font-size:32px}
+  #setup:has(.six) .ask{top:calc(var(--top) + 114px)}
+}
+@media (max-height:520px){
+  #setup .ask,#setup:has(.six) .ask{top:calc(var(--top) + 60px);bottom:calc(80px + var(--bottom));overflow-y:auto;scrollbar-width:none}
+  .cal{margin:6px 4px 8px}
+}

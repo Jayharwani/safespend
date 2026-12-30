@@ -46,7 +46,7 @@ export function Intro({ on, again, number, onStart, onSample }: Props) {
 
   const end = beat === LAST;
   return (
-    <div
+    <main
       className={`ui ${on ? "on" : ""} ${end ? "end" : ""}`}
       id="intro"
       ref={box}
@@ -86,6 +86,6 @@ export function Intro({ on, again, number, onStart, onSample }: Props) {
           </Button>
         )}
       </div>
-    </div>
+    </main>
   );
 }

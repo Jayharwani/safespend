@@ -1,27 +1,32 @@
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { shape } from "../shape/shape";
 
 interface Props {
-  /** Null when closed. A new key means new content in the same sheet. */
-  name: string | null;
+  /** 0 when closed. A new number is a new opening, so the content starts fresh. */
+  opened: number;
   children: ReactNode;
   onClose: () => void;
 }
 
 /** The one bottom sheet. It rises, the page clears, and the shape sits above it. */
-export function Sheet({ name, children, onClose }: Props) {
+export function Sheet({ opened, children, onClose }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const pull = useRef<{ y: number; t: number; by: number } | null>(null);
-  const open = name !== null;
+  const open = opened > 0;
 
   // The content stays while the sheet slides away.
-  const [kept, setKept] = useState<ReactNode>(null);
+  const last = useRef<ReactNode>(null);
+  if (open) last.current = <Fragment key={opened}>{children}</Fragment>;
+  const [, clear] = useState(0);
   useEffect(() => {
-    if (open) return setKept(children);
-    const t = setTimeout(() => setKept(null), 500);
+    if (open) return;
+    const t = setTimeout(() => {
+      last.current = null;
+      clear((n) => n + 1);
+    }, 500);
     return () => clearTimeout(t);
-  }, [open, children]);
+  }, [open]);
 
   useLayoutEffect(() => {
     const el = box.current!;
@@ -48,7 +53,7 @@ export function Sheet({ name, children, onClose }: Props) {
   });
   useEffect(() => {
     if (open) box.current!.scrollTop = 0;
-  }, [open, name]);
+  }, [open, opened]);
 
   useEffect(() => {
     if (!open) return;
@@ -97,7 +102,7 @@ export function Sheet({ name, children, onClose }: Props) {
         onPointerUp={up}
         onPointerCancel={up}
       >
-        {open ? children : kept}
+        {last.current}
       </div>
     </>
   );

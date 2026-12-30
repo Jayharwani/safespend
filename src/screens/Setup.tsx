@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { setPayday } from "../logic/changes";
-import { fromDay } from "../logic/dates";
+import { calendarDays, fromDay } from "../logic/dates";
 import { pieces } from "../logic/pieces";
 import type { SheetName } from "../sheets/kinds";
 import { shape } from "../shape/shape";
@@ -36,7 +36,7 @@ export function Setup({ step, on, covered, data, onStep, ...rest }: Props) {
   }, [on, step]);
   const Question = [Balance, Payday, Bills][step - 1];
   return (
-    <div className={`ui ${on ? "on" : ""}`} id="setup" ref={box} tabIndex={-1} inert={!on || covered}>
+    <main className={`ui ${on ? "on" : ""}`} id="setup" ref={box} tabIndex={-1} inert={!on || covered}>
       <div className="prog">
         <Button kind="text" className="hot" style={{ padding: "0 12px" }} aria-label="Back" onClick={() => onStep((step - 1) as 0 | Step)}>
           <Icon name="arrow_back" />
@@ -44,7 +44,7 @@ export function Setup({ step, on, covered, data, onStep, ...rest }: Props) {
         <Wavy step={step} />
       </div>
       <Question key={step} active={on && !covered} data={data} onStep={onStep} {...rest} />
-    </div>
+    </main>
   );
 }
 
@@ -85,8 +85,8 @@ function Payday({ active, data, today, size, save, onStep }: QuestionProps) {
   const day = fromDay(data.nextPayday);
   const picked = day > today ? day : null;
   useEffect(() => {
-    if (active) shape.question(2);
-  }, [active, size]);
+    if (active) shape.question(2, { six: calendarDays(today, data.weekStart).length > 35 });
+  }, [active, size, today, data.weekStart]);
   return (
     <>
       <div className="ask">

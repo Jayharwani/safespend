@@ -1,8 +1,8 @@
 # Headroom
 
-Know what you can really spend before payday: your balance, minus the bills still to come.
+One number: what you can spend today. It is your account, minus the bills due before payday, shared evenly across the days that are left.
 
-Everything stays on the phone. There is no account, no server and no bank link.
+Everything stays on the phone. There is no sign-in, no server and no bank link.
 
 ## Run it
 
@@ -11,13 +11,14 @@ npm install
 npm run dev
 ```
 
-Open [http://localhost:5173](http://localhost:5173).
+Open [http://localhost:5173](http://localhost:5173). `npm test` checks the money rules.
 
-## How it's put together
+## How it is put together
 
-- **The stack** (`src/components/Stack.tsx`): your balance, your bills and what is left, as one pile of plates. It is mounted once in `src/App.tsx` and only changes pose, so the intro, setup and Home are the same object.
-- **The forecast** (`src/lib/finance.ts`): what is safe to spend, and what counts before payday.
-- **Storage** (`src/lib/db.ts`): one record in IndexedDB.
-- **App icon**: `node scripts/gen-icons.mjs` redraws every icon and launch image.
+- **The number** (`src/logic/`): plain functions, with tests. `today.ts` works out the number, `changes.ts` holds everything that changes your money.
+- **The shape** (`src/shape/`): one object, from the intro to Today. `stage.js` is the 3D version and comes unchanged from the prototype. `flat.ts` stands in when a phone has no 3D. `shape.ts` moves whichever one is on screen, so React never draws a frame.
+- **Screens and sheets** (`src/screens/`, `src/sheets/`): `src/App.tsx` decides which one is open.
+- **Saving** (`src/store/`): one record in IndexedDB, plus backups and reminders.
+- **App icon**: `node scripts/gen-icons.mjs` makes every icon and launch image.
 
-The design rules and the working reference are in `design/`.
+The design rules and the working prototype are in `design/`.
