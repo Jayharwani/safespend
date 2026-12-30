@@ -155,15 +155,6 @@ body {
   transform: none;
   transition: opacity 200ms, transform var(--t-ui) var(--spring);
 }
-.enter {
-  animation: enter var(--t-ui) var(--spring);
-}
-@keyframes enter {
-  from {
-    opacity: 0;
-    transform: translateX(24px);
-  }
-}
 .head {
   display: flex;
   align-items: center;
@@ -1064,6 +1055,37 @@ button.li:active:not(:disabled) {
 }
 .effect b {
   font-weight: 600;
+}
+/* A small phone with its keyboard open. */
+@media (max-height: 420px) {
+  .sheet {
+    max-height: 98%;
+    padding-bottom: 10px;
+  }
+  .sheet-top {
+    padding-top: 6px;
+  }
+  .grab {
+    margin-bottom: 0;
+  }
+  .sheet-head {
+    height: 44px;
+    margin-bottom: 4px;
+  }
+  .sheet-foot {
+    padding-top: 6px;
+  }
+  .sheet-foot .effect {
+    min-height: 40px;
+    margin-bottom: 8px;
+    padding: 6px 16px;
+  }
+  .sheet-foot .btn {
+    height: 48px;
+  }
+  .sheet-foot .btn2 {
+    height: 44px;
+  }
 }
 
 .toast {

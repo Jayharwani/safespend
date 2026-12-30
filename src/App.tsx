@@ -61,11 +61,12 @@ export default function App() {
 
   const phone = useRef<HTMLDivElement>(null);
   const scene = useRef<HTMLDivElement>(null);
-  const [height, setHeight] = useState(() => window.innerHeight);
+  const [{ width, height }, setSize] = useState(() => ({ width: window.innerWidth, height: window.innerHeight }));
+  const [sentenceEnd, setSentenceEnd] = useState(140);
   useLayoutEffect(() => {
     const el = phone.current;
     if (!el) return;
-    const read = () => setHeight(el.clientHeight);
+    const read = () => setSize({ width: el.clientWidth, height: el.clientHeight });
     read();
     const watch = new ResizeObserver(read);
     watch.observe(el);
@@ -275,13 +276,16 @@ export default function App() {
                 balance={data.balance}
                 projection={projection}
                 onDone={() => setScreen("home")}
+                onSentence={setSentenceEnd}
               />
               <Stack
                 balance={source.balance}
                 projection={stacked}
                 pose={pose}
                 beat={beat}
+                width={width}
                 height={height}
+                sentenceEnd={sentenceEnd}
                 onTap={handlePlateTap}
               />
             </>

@@ -18,8 +18,11 @@ interface StackProps {
   pose: Pose;
   /** How far the intro has got: account, then bills, then the green plate. */
   beat: number;
-  /** Height of the phone area, which drops when the keyboard opens. */
+  /** The phone area. Its height drops when the keyboard opens. */
+  width: number;
   height: number;
+  /** Where the sentence on How it adds up ends. */
+  sentenceEnd: number;
   onTap: (tap: PlateTap) => void;
 }
 
@@ -55,8 +58,14 @@ export const plateCount = (bills: UpcomingBill[]) => Math.min(3, bills.length) +
  */
 export const isLow = (h: number) => h < 700;
 
+interface Placement {
+  top: string;
+  s: number;
+  dy: number;
+}
+
 /** Where the stack sits and how big it is, per screen. From the reference. */
-function placement(pose: Pose, h: number): { top: string; s: number; dy: number } {
+function placement(pose: Exclude<Pose, "explain">, h: number): Placement {
   const low = isLow(h);
   const setup = "calc(var(--safe-t) + 34px)";
   switch (pose) {
@@ -70,14 +79,45 @@ function placement(pose: Pose, h: number): { top: string; s: number; dy: number 
       return low ? { top: "-24px", s: 0.27, dy: 6 } : { top: setup, s: 0.52, dy: 22 };
     case "s3":
       return low ? { top: "-24px", s: 0.25, dy: 10 } : { top: setup, s: 0.5, dy: 38 };
-    case "explain":
-      return { top: `${(h - 260) / 2 + 24}px`, s: 0.84, dy: 34 };
     case "home":
       return { top: "calc(var(--safe-t) + 52px)", s: 1, dy: 0 };
   }
 }
 
-export default function Stack({ balance, projection, pose, beat, height, onTap }: StackProps) {
+const SPREAD = 66;
+
+/**
+ * How it adds up: the reference's place and size, unless the sentence is long
+ * or the phone is short. Then the stack moves down and shrinks to fit between
+ * the sentence and the button.
+ */
+function spread(count: number, w: number, h: number, sentenceEnd: number): Placement {
+  const [turn, tip] = [(36 * Math.PI) / 180, (54 * Math.PI) / 180];
+  const NEARER = 1.08; // the top plates are closer to you, so they look bigger
+  const plate = ((w - 32) * Math.sin(turn) + 252 * Math.cos(turn)) * Math.cos(tip) * NEARER;
+  const rise = (count - 1) * SPREAD * Math.sin(tip) * NEARER;
+
+  const from = sentenceEnd + 14;
+  const to = h - 74 - 14; // the Done button
+  const s = Math.min(0.84, (to - from) / (plate + rise));
+  const dy = 34;
+  const middle = 126 + dy;
+  const usual = (h - 260) / 2 + 24;
+  const highest = from + s * (plate / 2 + rise) - middle;
+  const lowest = to - (s * plate) / 2 - middle;
+  return { top: `${Math.min(Math.max(usual, highest), lowest)}px`, s, dy };
+}
+
+export default function Stack({
+  balance,
+  projection,
+  pose,
+  beat,
+  width,
+  height,
+  sentenceEnd,
+  onTap,
+}: StackProps) {
   const flat = pose === "home";
   const { upcomingBills } = projection;
   const deck = useRef<HTMLDivElement>(null);
@@ -133,9 +173,9 @@ export default function Stack({ balance, projection, pose, beat, height, onTap }
   };
   const release = () => lean(0, 0, false);
 
-  const { top, s, dy } = placement(pose, height);
   const count = plates.length;
-  const gap = pose === "explain" ? 66 : 54;
+  const { top, s, dy } = pose === "explain" ? spread(count, width, height, sentenceEnd) : placement(pose, height);
+  const gap = pose === "explain" ? SPREAD : 54;
 
   const content = (p: PlateData): ReactNode => {
     if (p.kind === "safe") return <SafeFace projection={projection} balance={balance} onTap={() => onTap({ kind: "safe" })} />;

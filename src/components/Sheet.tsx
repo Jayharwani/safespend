@@ -65,10 +65,17 @@ function SheetBody({ title, onClose, children }: Omit<SheetProps, "open">) {
         first?.focus();
       }
     };
+    // The keyboard opening makes the sheet shorter: keep the field in view.
+    const onResize = () => {
+      const at = document.activeElement;
+      if (at?.tagName === "INPUT" && el?.contains(at)) at.scrollIntoView({ block: "nearest" });
+    };
     document.addEventListener("keydown", onKey);
+    window.addEventListener("resize", onResize);
     return () => {
       clearTimeout(settled);
       document.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", onResize);
       opener?.focus?.({ preventScroll: true });
     };
   }, []);
