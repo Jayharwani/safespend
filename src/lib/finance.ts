@@ -6,6 +6,7 @@ import {
   format,
   isBefore,
   isSameDay,
+  parseISO,
   startOfDay,
 } from "date-fns";
 import type {
@@ -35,7 +36,9 @@ function nextOccurrence(dayOfMonth: number, from: Date): Date {
 }
 
 function getNextPayday(data: AppData, today: Date): Date {
-  let payday = startOfDay(new Date(data.nextPayday));
+  // parseISO reads a bare date as local midnight; new Date() would read it as
+  // UTC and land on the day before anywhere west of Greenwich.
+  let payday = startOfDay(parseISO(data.nextPayday));
 
   while (isBefore(payday, today) || isSameDay(payday, today)) {
     switch (data.payFrequency) {
@@ -74,9 +77,10 @@ export function projectBudget(data: AppData, today = new Date()): BudgetProjecti
   }
 
   for (const entry of data.oneOffs) {
-    const date = startOfDay(new Date(entry.date));
+    const date = startOfDay(parseISO(entry.date));
     if (
-      (entry.type === "bill" || entry.type === "spend") &&
+      // Spends already came off the balance when they were logged.
+      entry.type === "bill" &&
       (isSameDay(date, todayStart) || date > todayStart) &&
       isBefore(date, nextPayday)
     ) {
@@ -143,6 +147,8 @@ export function projectBudget(data: AppData, today = new Date()): BudgetProjecti
     safeToSpend,
     dailyAllowance,
     daysUntilPayday,
+    nextPayday,
+    paydayLabel: format(nextPayday, "MMM d"),
     totalBillsBeforePayday,
     upcomingBills,
     status,

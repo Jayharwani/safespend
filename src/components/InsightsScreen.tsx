@@ -1,252 +1,122 @@
-import { useMemo, useState } from "react";
-import { motion } from "framer-motion";
-import { CaretLeft, TrendDown, TrendUp } from "../lib/icons";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import type { AppData } from "../types";
 import { formatMoney } from "../lib/finance";
 import { aggregateSpends } from "../lib/insights";
-import { staggerContainer, staggerItem, prefersReducedMotion } from "../lib/motion";
-
-interface InsightsScreenProps {
-  data: AppData;
-  onBack: () => void;
-}
+import { Icon } from "../lib/icons";
+import { chartColumns, chartStep } from "../stage/layout";
+import { useHas3D, useStageScene, useStageView } from "../stage/hooks";
+import Segmented from "./Segmented";
 
 type Range = "week" | "month";
 
-export default function InsightsScreen({ data, onBack }: InsightsScreenProps) {
+/** Your spending as a bar chart, where every bar is a stack of real coins. */
+export default function InsightsScreen({ data, onBack }: { data: AppData; onBack: () => void }) {
   const [range, setRange] = useState<Range>("week");
-  const reduced = prefersReducedMotion();
+  const [selected, setSelected] = useState<number | null>(null);
+  const [width, setWidth] = useState(window.innerWidth);
+  const has3D = useHas3D();
+  const mark = useStageView("insights");
+
+  useEffect(() => {
+    const onResize = () => setWidth(window.innerWidth);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
 
   const agg = useMemo(() => aggregateSpends(data.oneOffs, range), [data.oneOffs, range]);
-  // Default selection = current (last) bar.
-  const [selected, setSelected] = useState<number | null>(null);
-  const currentIdx = agg.bars.length - 1;
-  const activeIdx = selected ?? currentIdx;
+  const active = selected ?? agg.bars.length - 1;
+  const columns = useMemo(() => chartColumns(agg.bars.map((b) => b.amount), active), [agg, active]);
+  useStageScene(columns, "clear", 0.02);
 
-  const maxAmount = Math.max(...agg.bars.map((b) => b.amount), 1);
+  const max = Math.max(...agg.bars.map((b) => b.amount), 1);
+  const step = chartStep(agg.bars.length, width);
   const delta = agg.total - agg.prevTotal;
-  const down = delta <= 0;
-  const deltaAbs = Math.abs(delta);
+  const amount = selected === null ? agg.total : agg.bars[active].amount;
+  const empty = agg.total === 0 && agg.prevTotal === 0;
 
-  const advice = down
-    ? `Nice — you're under ${agg.prevLabel}. You've got a little room.`
-    : `You're spending faster than ${agg.prevLabel}. Easing off for a day or two keeps you on track.`;
+  const compare =
+    agg.prevTotal === 0
+      ? `Nothing was logged in ${agg.prevLabel}, so there's no comparison yet.`
+      : delta === 0
+        ? `The same as ${agg.prevLabel}.`
+        : `${formatMoney(Math.abs(delta))} ${delta < 0 ? "less" : "more"} than ${agg.prevLabel}.`;
+  const advice =
+    agg.prevTotal === 0 || delta === 0
+      ? ""
+      : delta > 0
+        ? "A quiet day or two would even it out."
+        : "You've got a little more room.";
 
   return (
-    <motion.div
-      className="app-shell"
-      role="main"
-      variants={staggerContainer}
-      initial="initial"
-      animate="animate"
-    >
-      <motion.header
-        variants={staggerItem}
-        style={{ display: "flex", alignItems: "center", gap: 14, padding: "22px 24px 8px" }}
-      >
-        <button type="button" onClick={onBack} className="icon-btn" aria-label="Back">
-          <CaretLeft size={20} weight="bold" />
-        </button>
-        <div>
-          <p className="section-header" style={{ padding: 0 }}>
-            Insights
-          </p>
-          <h1 style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-0.02em", marginTop: 2 }}>
-            Spending patterns
-          </h1>
+    <div className="screen" role="main">
+      <section className="sky-part on-sky" style={{ height: 530, paddingTop: "calc(var(--safe-t) + 16px)" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 14, marginLeft: -8 }}>
+          <button type="button" onClick={onBack} className="round-btn" aria-label="Back to menu">
+            <Icon name="arrow_back" />
+          </button>
+          <h1 style={{ font: "650 19px/1.2 var(--text)" }}>Spending patterns</h1>
         </div>
-      </motion.header>
 
-      <div className="flex-1 overflow-y-auto" style={{ paddingBottom: 32 }}>
-        {/* Week / Month filter */}
-        <motion.div variants={staggerItem} style={{ padding: "12px 24px 0" }}>
-          <div className="segmented" role="tablist" aria-label="Range">
-            {(["week", "month"] as const).map((r) => (
-              <button
-                key={r}
-                type="button"
-                role="tab"
-                aria-selected={range === r}
-                onClick={() => {
-                  setRange(r);
-                  setSelected(null);
-                }}
-                style={{ position: "relative" }}
-              >
-                {range === r && (
-                  <motion.span
-                    layoutId="insights-range-pill"
-                    style={{
-                      position: "absolute",
-                      inset: 0,
-                      borderRadius: 10,
-                      background: "var(--surface)",
-                      boxShadow: "var(--shadow-sm)",
-                      zIndex: -1,
-                    }}
-                    transition={{ type: "spring", stiffness: 420, damping: 36 }}
-                  />
-                )}
-                {r === "week" ? "Week" : "Month"}
-              </button>
-            ))}
-          </div>
-        </motion.div>
-
-        {/* Period total + delta */}
-        <motion.section variants={staggerItem} style={{ padding: "22px 24px 0" }}>
-          <p className="section-header" style={{ padding: 0 }}>
-            {selected !== null ? agg.bars[activeIdx].sublabel : `Spent ${agg.periodLabel}`}
+        <div aria-live="polite" style={{ marginTop: 20 }}>
+          <p style={{ fontWeight: 550 }}>
+            {selected === null ? `Spent ${agg.periodLabel}` : `Spent ${agg.bars[active].sublabel}`}
           </p>
           <p
-            className="money"
-            style={{ fontSize: 48, fontWeight: 600, letterSpacing: "-0.03em", lineHeight: 1.05, marginTop: 6 }}
+            className="figure"
+            style={{ "--len": Math.max(5, formatMoney(amount).length), marginTop: 6 } as CSSProperties}
           >
-            {formatMoney(selected !== null ? agg.bars[activeIdx].amount : agg.total)}
+            {formatMoney(amount)}
           </p>
-          {selected === null && (
-            <div style={{ marginTop: 10 }}>
-              <span className={down ? "chip" : "chip chip--tight"}>
-                {down ? <TrendDown size={13} weight="bold" /> : <TrendUp size={13} weight="bold" />}
-                {deltaAbs === 0
-                  ? `Same as ${agg.prevLabel}`
-                  : `${formatMoney(deltaAbs)} ${down ? "less" : "more"} than ${agg.prevLabel}`}
-              </span>
-            </div>
-          )}
-        </motion.section>
+        </div>
 
-        {/* Bar chart */}
-        <motion.section variants={staggerItem} style={{ padding: "24px 24px 0" }}>
-          <div className="card" style={{ padding: "20px 18px 14px" }}>
-            <div style={{ position: "relative", height: 168 }}>
-              {/* gridlines */}
-              {[0, 0.5, 1].map((g) => (
-                <div
-                  key={g}
-                  style={{
-                    position: "absolute",
-                    left: 0,
-                    right: 0,
-                    bottom: 26 + g * 130,
-                    height: 1,
-                    background: "var(--hairline)",
-                  }}
-                />
-              ))}
-              {/* bars */}
-              <div
-                style={{
-                  position: "absolute",
-                  inset: 0,
-                  display: "flex",
-                  alignItems: "flex-end",
-                  gap: range === "week" ? 8 : 14,
-                }}
-              >
-                {agg.bars.map((bar, i) => {
-                  const h = Math.max((bar.amount / maxAmount) * 130, bar.amount > 0 ? 6 : 2);
-                  const isActive = i === activeIdx;
-                  return (
-                    <button
-                      key={i}
-                      type="button"
-                      onClick={() => setSelected(i === selected ? null : i)}
-                      style={{
-                        flex: 1,
-                        height: "100%",
-                        display: "flex",
-                        flexDirection: "column",
-                        justifyContent: "flex-end",
-                        alignItems: "center",
-                        gap: 8,
-                        background: "none",
-                        border: "none",
-                        padding: 0,
-                        cursor: "pointer",
-                      }}
-                      aria-label={`${bar.sublabel}: ${formatMoney(bar.amount)}`}
-                    >
-                      {isActive && bar.amount > 0 && (
-                        <span
-                          className="money"
-                          style={{ fontSize: 11, fontWeight: 600, color: "var(--ink)" }}
-                        >
-                          {formatMoney(bar.amount)}
-                        </span>
-                      )}
-                      <motion.span
-                        initial={reduced ? { height: h } : { height: 0 }}
-                        animate={{ height: h }}
-                        transition={{ delay: reduced ? 0 : 0.04 * i, duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-                        style={{
-                          width: "100%",
-                          maxWidth: 34,
-                          borderRadius: 8,
-                          background: isActive ? "var(--accent)" : "var(--hairline-strong)",
-                          transition: "background 0.4s var(--ease-out)",
-                        }}
-                      />
-                      <span style={{ fontSize: 11, fontWeight: 600, color: "var(--ink-faint)", height: 14 }}>
-                        {bar.label}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        </motion.section>
+        <div ref={mark} className="ground-mark" style={{ bottom: 64 }} />
 
-        {/* Advice */}
-        <motion.section variants={staggerItem} style={{ padding: "20px 24px 0" }}>
-          <div
-            className="card"
-            style={{
-              display: "flex",
-              gap: 14,
-              alignItems: "flex-start",
-              background: down ? "var(--accent-soft)" : "var(--tight-bg)",
-              border: "none",
-            }}
-          >
-            <span
-              style={{
-                width: 36,
-                height: 36,
-                borderRadius: 11,
-                background: "var(--surface)",
-                color: down ? "var(--accent-deep)" : "var(--tight)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                flexShrink: 0,
-              }}
+        <div className="chart" style={{ "--step": `${step}px` } as CSSProperties}>
+          {agg.bars.map((bar, i) => (
+            <button
+              key={`${range}-${i}`}
+              type="button"
+              aria-pressed={selected === i}
+              aria-label={`${bar.sublabel}: ${formatMoney(bar.amount)}`}
+              onClick={() => setSelected(selected === i ? null : i)}
             >
-              {down ? <TrendDown size={18} weight="bold" /> : <TrendUp size={18} weight="bold" />}
+              {!has3D && <i style={{ height: `${(bar.amount / max) * 60}%` }} data-active={i === active} />}
+              <span className="chart-day">{bar.label}</span>
+              <span className="chart-amt num">{bar.amount > 0 ? formatMoney(bar.amount) : "\u00a0"}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <div className="ground-part" style={{ paddingTop: 20, paddingBottom: "calc(var(--safe-b) + 32px)" }}>
+        <Segmented
+          label="Period"
+          options={[
+            { value: "week", label: "7 days" },
+            { value: "month", label: "4 weeks" },
+          ]}
+          value={range}
+          onChange={(r) => {
+            setRange(r);
+            setSelected(null);
+          }}
+        />
+        {empty ? (
+          <p className="lede" style={{ marginTop: 24 }}>
+            Nothing logged yet. Add a spend from Home and it stacks up here.
+          </p>
+        ) : (
+          <div style={{ display: "flex", gap: 14, alignItems: "center", marginTop: 26 }}>
+            <span className="glyph">
+              <Icon name={agg.prevTotal === 0 ? "bar_chart" : delta > 0 ? "trending_up" : "trending_down"} />
             </span>
-            <p
-              style={{
-                fontSize: 15,
-                lineHeight: 1.45,
-                color: down ? "var(--accent-deep)" : "var(--tight)",
-                fontWeight: 500,
-              }}
-            >
+            <p style={{ flex: 1 }}>
+              <b style={{ fontWeight: 650 }}>{compare}</b>{" "}
               {advice}
             </p>
           </div>
-        </motion.section>
-
-        {agg.total === 0 && (
-          <motion.p
-            variants={staggerItem}
-            style={{ textAlign: "center", fontSize: 13, color: "var(--ink-faint)", padding: "20px 24px 0" }}
-          >
-            Log a few spends from Home and your patterns will appear here.
-          </motion.p>
         )}
       </div>
-    </motion.div>
+    </div>
   );
 }

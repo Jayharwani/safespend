@@ -56,6 +56,9 @@ export interface BudgetProjection {
   safeToSpend: number;
   dailyAllowance: number;
   daysUntilPayday: number;
+  /** The next payday still ahead, rolled forward from the saved one. */
+  nextPayday: Date;
+  paydayLabel: string;
   totalBillsBeforePayday: number;
   upcomingBills: { name: string; amount: number; date: Date; dateLabel: string }[];
   status: BudgetStatus;

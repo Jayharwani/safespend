@@ -1,47 +1,28 @@
-/**
- * Central icon system — Phosphor icons, one family, consistent weights.
- * Use weight="duotone" for feature/list icons, "regular" for chrome,
- * "fill" for active tab, "bold" for small glyphs.
- */
-export {
-  House,
-  CalendarBlank,
-  List,
-  ChartBar,
-  GearSix,
-  Plus,
-  CaretRight,
-  CaretLeft,
-  X,
-  Check,
-  CheckCircle,
-  Warning,
-  WarningCircle,
-  Sparkle,
-  TrendUp,
-  TrendDown,
-  Wallet,
-  Receipt,
-  Bell,
-  ArrowsClockwise,
-  Trash,
-  PencilSimple,
-  DownloadSimple,
-  UploadSimple,
-  ShieldCheck,
-  Info,
-  DeviceMobile,
-  Lightning,
-  Car,
-  Television,
-  ForkKnife,
-  House as HouseRent,
-  CurrencyDollar,
-  ArrowRight,
-  EnvelopeSimple,
-  AppleLogo,
-  GoogleLogo,
-  ShoppingBag,
-  Coffee,
-  CreditCard,
-} from "@phosphor-icons/react";
+import type { CSSProperties } from "react";
+import { MATERIAL_ICONS, type IconName } from "./materialIcons";
+
+export type { IconName };
+
+interface IconProps {
+  name: IconName;
+  size?: number;
+  filled?: boolean;
+  style?: CSSProperties;
+}
+
+/** Google Material Symbols, Rounded. Always decorative: label the control. */
+export function Icon({ name, size = 24, filled = false, style }: IconProps) {
+  return (
+    <svg
+      viewBox="0 -960 960 960"
+      width={size}
+      height={size}
+      fill="currentColor"
+      aria-hidden="true"
+      focusable="false"
+      style={style}
+    >
+      <path d={MATERIAL_ICONS[name][filled ? 1 : 0]} />
+    </svg>
+  );
+}

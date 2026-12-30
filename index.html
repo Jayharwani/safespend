@@ -3,9 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#F5F7F6" />
-    <title>Headroom — Can I spend right now?</title>
-    <meta name="description" content="Know what you can safely spend today — before payday. Private and on-device." />
+    <meta name="theme-color" content="#0E43A3" />
+    <title>Headroom: know what's safe to spend</title>
+    <meta name="description" content="Know what you can safely spend before payday. Private and on-device." />
 
     <!-- PWA / iOS home-screen app -->
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -13,7 +13,7 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Headroom" />
 
     <!-- iOS launch (splash) images -->
@@ -26,24 +26,36 @@
     <link rel="apple-touch-startup-image" href="/apple-splash-828-1792.png" media="screen and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" />
     <link rel="apple-touch-startup-image" href="/apple-splash-750-1334.png" media="screen and (device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" />
 
-    <!-- Inter, loaded non-render-blocking (system font shows first, swaps in) -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap"
-      media="print"
-      onload="this.media='all'"
-    />
-    <noscript>
-      <link
-        rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap"
-      />
-    </noscript>
+    <!-- First paint, before any script: the app's own sky with a turning coin.
+         The intro reuses .loader until the 3D scene is ready. -->
+    <style>
+      body { margin: 0; }
+      .boot {
+        position: fixed; inset: 0;
+        background: linear-gradient(#0E43A3 0, #1D63CC 26%, #1D63CC 40%, #5A9DEE 53%, #B4D6F8 63%, #EEF5FC 71%, #fff 78%);
+      }
+      .loader { position: absolute; left: 50%; top: 72%; width: 88px; margin-left: -44px; transform: translateY(-100%); }
+      .loader-coin {
+        width: 88px; height: 88px; border-radius: 50%; box-sizing: border-box;
+        border: 7px solid #FFC54F; background: linear-gradient(145deg, #FFE9AE, #FFBE42 55%, #EE9E16);
+        box-shadow: inset 0 0 0 2px #C9820E;
+        animation: coin-turn 1.5s cubic-bezier(.45,.05,.55,.95) infinite;
+      }
+      .loader-shadow {
+        width: 60px; height: 9px; margin: 16px auto 0; border-radius: 50%;
+        background: rgb(14 32 70 / .22); animation: coin-shadow .75s ease-in-out infinite alternate;
+      }
+      @keyframes coin-turn {
+        0% { transform: perspective(500px) translateY(0) rotateY(0); }
+        50% { transform: perspective(500px) translateY(-16px) rotateY(180deg); }
+        100% { transform: perspective(500px) translateY(0) rotateY(360deg); }
+      }
+      @keyframes coin-shadow { to { transform: scaleX(.66); opacity: .55; } }
+      @media (prefers-reduced-motion: reduce) { .loader-coin, .loader-shadow { animation: none; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="boot"><div class="loader"><div class="loader-coin"></div><div class="loader-shadow"></div></div></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

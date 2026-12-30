@@ -1,43 +1,47 @@
-import { House, CalendarBlank, List } from "../lib/icons";
 import { motion } from "framer-motion";
 import type { TabId } from "../types";
+import { Icon, type IconName } from "../lib/icons";
+
+const TABS: { id: TabId; label: string; icon: IconName }[] = [
+  { id: "today", label: "Home", icon: "home" },
+  { id: "plan", label: "Plan", icon: "calendar_month" },
+  { id: "menu", label: "Menu", icon: "menu" },
+];
 
 interface TabBarProps {
   active: TabId;
   onChange: (tab: TabId) => void;
+  onAdd: () => void;
 }
 
-const TABS: { id: TabId; label: string; icon: typeof House }[] = [
-  { id: "today", label: "Home", icon: House },
-  { id: "plan", label: "Plan", icon: CalendarBlank },
-  { id: "menu", label: "Menu", icon: List },
-];
-
-export default function TabBar({ active, onChange }: TabBarProps) {
+export default function TabBar({ active, onChange, onAdd }: TabBarProps) {
   return (
-    <nav className="tabbar" role="tablist" aria-label="Main navigation">
-      {TABS.map(({ id, label, icon: Icon }) => {
-        const isActive = active === id;
-        return (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={isActive}
-            onClick={() => onChange(id)}
-            className={`tab ${isActive ? "active" : ""}`}
-          >
-            <motion.span
-              style={{ display: "inline-flex" }}
-              animate={isActive ? { y: -1 } : { y: 0 }}
-              transition={{ type: "spring", stiffness: 380, damping: 26 }}
-            >
-              <Icon size={24} weight={isActive ? "fill" : "regular"} />
-            </motion.span>
-            <span>{label}</span>
-          </button>
-        );
-      })}
+    <nav className="tabbar" aria-label="Main">
+      {TABS.map(({ id, label, icon }) => (
+        <button
+          key={id}
+          type="button"
+          className="tab"
+          aria-current={active === id ? "page" : undefined}
+          onClick={() => onChange(id)}
+        >
+          <span className="pill">
+            {active === id && (
+              <motion.span
+                layoutId="tab-pill"
+                className="pill-bg"
+                transition={{ type: "spring", stiffness: 420, damping: 36 }}
+              />
+            )}
+            <Icon name={icon} filled={active === id} />
+          </span>
+          {label}
+        </button>
+      ))}
+      <button type="button" className="tab-add" onClick={onAdd} aria-label="Add a spend, bill or income">
+        <Icon name="add" size={26} />
+        Add
+      </button>
     </nav>
   );
 }

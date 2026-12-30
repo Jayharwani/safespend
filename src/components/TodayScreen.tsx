@@ -1,220 +1,126 @@
-import type { ReactNode } from "react";
+import { useMemo, type CSSProperties, type ReactNode } from "react";
 import { format } from "date-fns";
-import { motion } from "framer-motion";
-import { Check, Warning, Plus } from "../lib/icons";
-import type { AppData, BudgetProjection, BudgetStatus } from "../types";
+import { motion, useScroll, useTransform } from "framer-motion";
+import type { AppData, BudgetProjection } from "../types";
 import { formatMoney } from "../lib/finance";
-import { getBillIcon } from "../lib/billIcon";
+import { billIcon } from "../lib/billIcon";
 import { timeGreeting } from "../lib/greeting";
-import { staggerContainer, staggerItem } from "../lib/motion";
+import { WEATHER, columnsFor, MAX_BILL_STACKS } from "../stage/layout";
+import { useStageScene, useStageView } from "../stage/hooks";
 import AnimatedNumber from "./AnimatedNumber";
+import Row, { CoinIcon } from "./Row";
+import StackTouch from "./StackTouch";
+import TopBar from "./TopBar";
 
 interface TodayScreenProps {
   data: AppData;
   projection: BudgetProjection;
-  onAdd: () => void;
   onEditBalance: () => void;
   banner?: ReactNode;
 }
 
-const chipText: Record<BudgetStatus, string> = {
-  healthy: "On track",
-  tight: "Getting tight",
-  over: "Heads up",
-};
+const days = (n: number) => (n === 1 ? "1 day" : `${n} days`);
 
-const chipClass: Record<BudgetStatus, string> = {
-  healthy: "chip",
-  tight: "chip chip--tight",
-  over: "chip chip--over",
-};
+export default function TodayScreen({ data, projection, onEditBalance, banner }: TodayScreenProps) {
+  const { safeToSpend, dailyAllowance, daysUntilPayday, upcomingBills, paydayLabel, status } = projection;
+  const mark = useStageView("home");
+  const columns = useMemo(() => columnsFor(projection, data.balance), [projection, data.balance]);
+  useStageScene(columns, WEATHER[status]);
 
-const stateColor: Record<BudgetStatus, string> = {
-  healthy: "var(--accent-deep)",
-  tight: "var(--tight)",
-  over: "var(--over)",
-};
+  const { scrollY } = useScroll();
+  const headY = useTransform(scrollY, [0, 300], [0, 96]);
+  const headFade = useTransform(scrollY, [40, 190], [1, 0]);
 
-export default function TodayScreen({
-  data,
-  projection,
-  onAdd,
-  onEditBalance,
-  banner,
-}: TodayScreenProps) {
-  const { safeToSpend, dailyAllowance, daysUntilPayday, upcomingBills, status } = projection;
-  const paydayLabel = format(new Date(data.nextPayday), "MMM d");
-  const ChipIcon = status === "healthy" ? Check : Warning;
+  const short = safeToSpend < 0;
+  const label = short ? `Short before ${paydayLabel}` : `Safe to spend until ${paydayLabel}`;
+  const shown = short ? -safeToSpend : safeToSpend;
+  const perDay = `${formatMoney(dailyAllowance)} a day for ${days(daysUntilPayday)}`;
+  const summary = short
+    ? "Bills come to more than your balance."
+    : status === "over"
+      ? "A bill lands before you can cover it."
+      : status === "tight"
+        ? `Getting tight: ${perDay}.`
+        : `On track: ${perDay}.`;
 
-  // Shrink the hero number for very large / long values so it never overflows.
-  const heroStr = formatMoney(safeToSpend);
-  const heroFont = heroStr.length > 12 ? 38 : heroStr.length > 9 ? 50 : 64;
+  const describe = (key: string) => {
+    if (key.startsWith("gold")) return `${formatMoney(safeToSpend)} is yours`;
+    const i = Number(key.split("-")[1]);
+    if (i === MAX_BILL_STACKS - 1 && upcomingBills.length > MAX_BILL_STACKS) {
+      const rest = upcomingBills.slice(i);
+      return `${rest.length} more bills, ${formatMoney(rest.reduce((s, b) => s + b.amount, 0))}`;
+    }
+    const b = upcomingBills[i];
+    return b ? `${b.name}, ${formatMoney(b.amount)}` : "";
+  };
 
   return (
     <>
-      <motion.div
-        className="flex-1 flex flex-col"
-        variants={staggerContainer}
-        initial="initial"
-        animate="animate"
-      >
-        <div className="flex-1 overflow-y-auto" style={{ paddingBottom: 150 }}>
-          {/* 1 — Greeting + date */}
-          <motion.header variants={staggerItem} style={{ padding: "24px 24px 8px" }}>
-            <p style={{ fontSize: 14, color: "var(--ink-faint)", fontWeight: 600 }}>
-              {timeGreeting()}
-            </p>
-            <p style={{ fontSize: 16, color: "var(--ink)", fontWeight: 600, marginTop: 2 }}>
-              {format(new Date(), "EEEE, MMMM d")}
-            </p>
-          </motion.header>
+      <TopBar label={label} value={formatMoney(shown)} />
 
-          {/* Heads-up banner (over / tight / payday) */}
-          {banner && (
-            <motion.div variants={staggerItem} style={{ padding: "8px 20px 0" }}>
-              {banner}
-            </motion.div>
-          )}
+      <section className="sky-part on-sky" style={{ height: "clamp(470px, 66svh, 600px)" }}>
+        <StackTouch describe={describe} />
+        <motion.div style={{ y: headY, opacity: headFade, pointerEvents: "none" }}>
+          <p style={{ fontWeight: 500 }}>
+            {timeGreeting()}. It's {format(new Date(), "EEEE, MMM d")}.
+          </p>
+          <h1 style={{ font: "650 19px/1.3 var(--text)", marginTop: 22 }}>{label}</h1>
+          <AnimatedNumber
+            value={shown}
+            format={formatMoney}
+            className="figure"
+            style={{ "--len": formatMoney(shown).length, margin: "8px 0 14px -4px" } as CSSProperties}
+          />
+          <p style={{ fontWeight: 550 }}>{summary}</p>
+        </motion.div>
+        <div ref={mark} className="ground-mark" />
+      </section>
 
-          {/* 2 — Hero */}
-          <motion.section variants={staggerItem} style={{ padding: "12px 20px 0" }}>
-            <div className="hero">
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                }}
-              >
-                <p className="label">Safe to spend</p>
-                <span className={chipClass[status]}>
-                  <ChipIcon size={13} weight="bold" />
-                  {chipText[status]}
-                </span>
-              </div>
-              <AnimatedNumber
-                value={safeToSpend}
-                format={formatMoney}
-                className="num"
-                style={{
-                  color: stateColor[status],
-                  fontSize: heroFont,
-                  transition: "color 0.5s var(--ease-out)",
-                }}
-                aria-label={`Safe to spend: ${heroStr} until ${paydayLabel}. ${chipText[status]}.`}
-              />
-              <p className="sub">
-                {daysUntilPayday > 0 ? (
-                  <>
-                    <strong style={{ color: "var(--ink)", fontWeight: 600 }}>
-                      {formatMoney(dailyAllowance)}
-                    </strong>{" "}
-                    a day · {daysUntilPayday} days to payday
-                  </>
-                ) : (
-                  "Payday is today"
-                )}
-              </p>
-            </div>
-          </motion.section>
-
-          {/* 3 — Context line (tappable balance) */}
-          <motion.section variants={staggerItem} style={{ padding: "14px 28px 0" }}>
-            <p style={{ fontSize: 14, color: "var(--ink-soft)" }}>
-              In your account{" "}
-              <button
-                type="button"
-                onClick={onEditBalance}
-                style={{
-                  background: "none",
-                  border: "none",
-                  padding: 0,
-                  font: "inherit",
-                  color: "var(--accent-deep)",
-                  fontWeight: 600,
-                  textDecoration: "underline",
-                  textUnderlineOffset: 3,
-                  textDecorationColor: "var(--accent-line)",
-                }}
-                className="money"
-              >
-                {formatMoney(data.balance)}
-              </button>{" "}
-              · Next pay {paydayLabel}
-            </p>
-          </motion.section>
-
-          {/* 4 — Coming up */}
-          <motion.section variants={staggerItem} style={{ padding: "20px 20px 0" }}>
-            <p className="section-header">Coming up</p>
-            <div className="card" style={{ padding: 0 }}>
-              {upcomingBills.length === 0 ? (
-                <p
-                  style={{
-                    fontSize: 15,
-                    color: "var(--ink-soft)",
-                    padding: "20px",
-                    textAlign: "center",
-                  }}
-                >
-                  Nothing due before your next payday.
-                </p>
-              ) : (
-                <ul style={{ margin: 0, padding: 0, listStyle: "none" }}>
-                  {upcomingBills.map((bill, i) => {
-                    const BillIcon = getBillIcon(bill.name);
-                    return (
-                      <motion.li
-                        key={`${bill.name}-${bill.dateLabel}-${i}`}
-                        className="row"
-                        initial={{ opacity: 0, x: -6 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ delay: 0.06 * i, duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
-                      >
-                        <span className="chip-ico">
-                          <BillIcon size={20} weight="duotone" />
-                        </span>
-                        <div className="main">
-                          <p>{bill.name}</p>
-                          <p className="sub">{bill.dateLabel}</p>
-                        </div>
-                        <span className="money amt">{formatMoney(bill.amount)}</span>
-                      </motion.li>
-                    );
-                  })}
-                </ul>
-              )}
-            </div>
-          </motion.section>
+      <div className="ground-part ground-part--tabs">
+        <div className="legend">
+          <span>
+            <i className="dot dot--gold" />
+            <b>{formatMoney(Math.max(0, safeToSpend))}</b> yours
+          </span>
+          <span>
+            <i className="dot" />
+            <b>{formatMoney(projection.totalBillsBeforePayday)}</b> for bills
+          </span>
         </div>
-      </motion.div>
 
-      {/* 5 — Bottom CTA */}
-      <div
-        style={{
-          position: "fixed",
-          left: 0,
-          right: 0,
-          bottom: "calc(80px + env(safe-area-inset-bottom))",
-          maxWidth: 430,
-          margin: "0 auto",
-          padding: "0 20px",
-          zIndex: 30,
-          pointerEvents: "none",
-        }}
-      >
-        <motion.button
-          type="button"
-          onClick={onAdd}
-          className="btn-primary"
-          style={{ pointerEvents: "auto" }}
-          initial={{ y: 24, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          transition={{ delay: 0.35, type: "spring", stiffness: 320, damping: 28 }}
-        >
-          <Plus size={20} weight="bold" />
-          Add
-        </motion.button>
+        {banner && <div style={{ marginTop: 20 }}>{banner}</div>}
+
+        <section style={{ marginTop: 28 }}>
+          <Row
+            icon={<CoinIcon gold name="account_balance_wallet" />}
+            title="In your account"
+            sub="Tap to update"
+            value={formatMoney(data.balance)}
+            onClick={onEditBalance}
+          />
+        </section>
+
+        <section style={{ marginTop: 32 }}>
+          <h2 className="section-title">Due before payday</h2>
+          {upcomingBills.length === 0 ? (
+            <p className="note" style={{ fontSize: 16, marginTop: 8 }}>
+              Nothing due before {paydayLabel}. It's all yours.
+            </p>
+          ) : (
+            <ul>
+              {upcomingBills.map((bill, i) => (
+                <li key={`${bill.name}-${bill.dateLabel}-${i}`}>
+                  <Row
+                    icon={<CoinIcon name={billIcon(bill.name)} />}
+                    title={bill.name}
+                    sub={format(bill.date, "EEEE, MMM d")}
+                    value={formatMoney(bill.amount)}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       </div>
     </>
   );

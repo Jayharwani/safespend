@@ -23,5 +23,10 @@ export const defaultData: AppData = {
 };
 
 export function generateId(): string {
-  return crypto.randomUUID();
+  // randomUUID only exists on https and localhost, so opening the app by its
+  // network address (testing on a phone over Wi-Fi) needs another way.
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join("");
 }

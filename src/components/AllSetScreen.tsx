@@ -1,112 +1,48 @@
-import { motion } from "framer-motion";
-import AnimatedNumber from "./AnimatedNumber";
+import { useMemo, type CSSProperties } from "react";
+import type { AppData, BudgetProjection } from "../types";
 import { formatMoney } from "../lib/finance";
-import { easeOut } from "../lib/motion";
-import FloatingOrb from "./FloatingOrb";
-import AuroraBackground from "./AuroraBackground";
+import { WEATHER, columnsFor } from "../stage/layout";
+import { useStageScene, useStageView } from "../stage/hooks";
+import AnimatedNumber from "./AnimatedNumber";
 
 interface AllSetScreenProps {
-  safeToSpend: number;
+  data: AppData;
+  projection: BudgetProjection;
   onContinue: () => void;
 }
 
-export default function AllSetScreen({ safeToSpend, onContinue }: AllSetScreenProps) {
-  const variant =
-    safeToSpend > 200 ? "safe" : safeToSpend > 0 ? "tight" : "over";
+export default function AllSetScreen({ data, projection, onContinue }: AllSetScreenProps) {
+  const { safeToSpend, paydayLabel, totalBillsBeforePayday, status } = projection;
+  const mark = useStageView("payday");
+  const columns = useMemo(() => columnsFor(projection, data.balance), [projection, data.balance]);
+  useStageScene(columns, WEATHER[status]);
 
+  const short = safeToSpend < 0;
+  const shown = Math.abs(safeToSpend);
   return (
-    <>
-      <AuroraBackground />
-      <div className="app-shell" role="main">
-        <div
-          style={{
-            flex: 1,
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: "32px 24px",
-            textAlign: "center",
-          }}
-        >
-          <motion.div
-            initial={{ opacity: 0, scale: 0.85 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.7, ease: easeOut }}
-            style={{ marginBottom: 36 }}
-          >
-            <FloatingOrb size={140} variant={variant as "safe" | "tight" | "over"} />
-          </motion.div>
-
-          <motion.p
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.3, duration: 0.5 }}
-            style={{
-              fontSize: 12,
-              fontWeight: 600,
-              color: "var(--ink-faint)",
-              textTransform: "uppercase",
-              letterSpacing: "0.16em",
-              marginBottom: 8,
-            }}
-          >
-            You're all set
-          </motion.p>
-
-          <motion.h1
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.35, duration: 0.5 }}
-            style={{
-              fontSize: 22,
-              fontWeight: 600,
-              letterSpacing: "-0.02em",
-              color: "var(--ink-soft)",
-              marginBottom: 14,
-            }}
-          >
-            Here's your safe-to-spend until payday
-          </motion.h1>
-
-          <motion.div
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ delay: 0.5, duration: 0.6, ease: easeOut }}
-            style={{ marginBottom: 48 }}
-          >
-            <AnimatedNumber
-              value={safeToSpend}
-              format={formatMoney}
-              className="num"
-              style={{
-                fontSize: 64,
-                fontWeight: 600,
-                lineHeight: 1,
-                letterSpacing: "-0.03em",
-                color:
-                  variant === "safe"
-                    ? "var(--accent-deep)"
-                    : variant === "tight"
-                      ? "var(--tight)"
-                      : "var(--over)",
-              }}
-            />
-          </motion.div>
-
-          <motion.button
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.7, duration: 0.5 }}
-            type="button"
-            onClick={onContinue}
-            className="btn-primary"
-            style={{ maxWidth: 320 }}
-          >
-            Go to Headroom
-          </motion.button>
-        </div>
+    <div className="screen" role="main">
+      <section className="sky-part on-sky" style={{ flex: 1, minHeight: 480 }}>
+        <h1 style={{ font: "650 19px/1.35 var(--text)" }}>
+          {short ? `You'll be short before ${paydayLabel} by` : `Until ${paydayLabel}, you can safely spend`}
+        </h1>
+        <AnimatedNumber
+          value={shown}
+          format={formatMoney}
+          className="figure"
+          style={{ "--len": formatMoney(shown).length, margin: "8px 0 14px -4px" } as CSSProperties}
+        />
+        <p className="lede" style={{ marginTop: 0 }}>
+          {totalBillsBeforePayday > 0
+            ? `${formatMoney(totalBillsBeforePayday)} is set aside for bills due before then.`
+            : "No bills are due before then."}
+        </p>
+        <div ref={mark} className="ground-mark" />
+      </section>
+      <div className="ground-part" style={{ flex: "none", paddingTop: 12, paddingBottom: "calc(var(--safe-b) + 24px)" }}>
+        <button type="button" onClick={onContinue} className="btn">
+          Go to Home
+        </button>
       </div>
-    </>
+    </div>
   );
 }

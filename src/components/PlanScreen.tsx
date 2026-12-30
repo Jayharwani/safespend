@@ -1,177 +1,103 @@
+import { useMemo } from "react";
 import { format } from "date-fns";
-import { Plus, CaretRight } from "../lib/icons";
-import { motion } from "framer-motion";
-import type { AppData, Bill } from "../types";
+import type { AppData, Bill, BudgetProjection } from "../types";
 import { formatMoney } from "../lib/finance";
-import { getBillIcon } from "../lib/billIcon";
-import { staggerContainer, staggerItem } from "../lib/motion";
+import { billIcon } from "../lib/billIcon";
+import { Icon } from "../lib/icons";
+import { WEATHER, columnsFor } from "../stage/layout";
+import { useStageScene, useStageView } from "../stage/hooks";
 import type { EditTarget } from "./EditSheet";
+import { FREQUENCIES } from "./Fields";
+import Row, { CoinIcon } from "./Row";
+import TopBar from "./TopBar";
 
 interface PlanScreenProps {
   data: AppData;
+  projection: BudgetProjection;
   onEdit: (target: EditTarget) => void;
 }
 
-const FREQ_LABEL = {
-  weekly: "Weekly",
-  fortnightly: "Fortnightly",
-  monthly: "Monthly",
-};
+const ordinal = (day: number) => format(new Date(2024, 0, day), "do");
 
-export default function PlanScreen({ data, onEdit }: PlanScreenProps) {
-  const newBill: Bill = { id: crypto.randomUUID(), name: "", amount: 0, dayOfMonth: 1 };
+export default function PlanScreen({ data, projection, onEdit }: PlanScreenProps) {
+  const mark = useStageView("plan");
+  const columns = useMemo(() => columnsFor(projection, data.balance), [projection, data.balance]);
+  useStageScene(columns, WEATHER[projection.status]);
 
-  const Row = ({
-    title,
-    sub,
-    value,
-    onClick,
-    icon,
-    danger,
-  }: {
-    title: string;
-    sub: string;
-    value?: string;
-    onClick: () => void;
-    icon?: React.ReactNode;
-    danger?: boolean;
-  }) => (
-    <button
-      type="button"
-      onClick={onClick}
-      className="row"
-      style={{
-        width: "100%",
-        background: "transparent",
-        border: "none",
-        textAlign: "left",
-        cursor: "pointer",
-      }}
-    >
-      {icon && <span className="chip-ico">{icon}</span>}
-      <div className="main">
-        <p style={danger ? { color: "var(--over)" } : undefined}>{title}</p>
-        <p className="sub">{sub}</p>
-      </div>
-      {value && (
-        <span className="money amt" style={{ marginRight: 8 }}>
-          {value}
-        </span>
-      )}
-      <CaretRight size={17} weight="bold" color="var(--ink-faint)" />
-    </button>
-  );
+  const often = FREQUENCIES.find((f) => f.value === data.payFrequency)?.label ?? "";
+  const monthly = data.bills.reduce((s, b) => s + b.amount, 0);
+  const newBill = (): Bill => ({ id: "", name: "", amount: 0, dayOfMonth: 1 });
 
   return (
-    <motion.div
-      className="flex-1 flex flex-col"
-      variants={staggerContainer}
-      initial="initial"
-      animate="animate"
-    >
-      <motion.header variants={staggerItem} style={{ padding: "24px 24px 4px" }}>
-        <p className="section-header" style={{ padding: 0 }}>
-          Plan
-        </p>
-        <h1 style={{ fontSize: 30, fontWeight: 600, letterSpacing: "-0.02em", marginTop: 4 }}>
-          Edit your money
-        </h1>
-      </motion.header>
+    <>
+      <TopBar label="Plan" from={60} />
+      <header className="sky-part on-sky" style={{ height: 310 }}>
+        <h1 className="title">Plan</h1>
+        <div ref={mark} className="ground-mark" style={{ bottom: 100 }} />
+      </header>
 
-      <div
-        className="flex-1 overflow-y-auto"
-        style={{ paddingBottom: "calc(64px + env(safe-area-inset-bottom) + 24px)", paddingTop: 16 }}
-      >
-        {/* YOUR MONEY */}
-        <motion.section variants={staggerItem} style={{ padding: "0 20px" }}>
-          <p className="section-header">Your money</p>
-          <div className="card" style={{ padding: 0 }}>
-            <Row
-              title="Balance"
-              sub="In your account right now"
-              value={formatMoney(data.balance)}
-              onClick={() => onEdit({ kind: "balance", balance: data.balance })}
-            />
-            <Row
-              title="Paycheck"
-              sub={`${FREQ_LABEL[data.payFrequency]} · next ${format(
-                new Date(data.nextPayday + "T00:00:00"),
-                "MMM d"
-              )}`}
-              value={formatMoney(data.payAmount)}
-              onClick={() =>
-                onEdit({
-                  kind: "paycheck",
-                  payAmount: data.payAmount,
-                  payFrequency: data.payFrequency,
-                  nextPayday: data.nextPayday,
-                })
-              }
-            />
-          </div>
-        </motion.section>
+      <div className="ground-part ground-part--tabs">
+        <section>
+          <h2 className="section-title">Money in</h2>
+          <Row
+            icon={<CoinIcon gold name="account_balance_wallet" />}
+            title="Balance"
+            sub="In your account now"
+            value={formatMoney(data.balance)}
+            onClick={() => onEdit({ kind: "balance", balance: data.balance })}
+          />
+          <Row
+            icon={<CoinIcon gold name="payments" />}
+            title="Paycheck"
+            sub={`${often}, next on ${projection.paydayLabel}`}
+            value={formatMoney(data.payAmount)}
+            onClick={() =>
+              onEdit({
+                kind: "paycheck",
+                payAmount: data.payAmount,
+                payFrequency: data.payFrequency,
+                nextPayday: format(projection.nextPayday, "yyyy-MM-dd"),
+              })
+            }
+          />
+        </section>
 
-        {/* BILLS */}
-        <motion.section variants={staggerItem} style={{ padding: "28px 20px 0" }}>
-          <p className="section-header">Bills</p>
-          <div className="card" style={{ padding: 0 }}>
-            {data.bills.length === 0 ? (
-              <p
-                style={{
-                  fontSize: 15,
-                  color: "var(--ink-soft)",
-                  padding: "20px",
-                  textAlign: "center",
-                }}
-              >
-                No bills yet. Add your regulars below.
-              </p>
-            ) : (
-              data.bills.map((bill, i) => {
-                const BillIcon = getBillIcon(bill.name);
-                return (
-                  <motion.div
-                    key={bill.id}
-                    initial={{ opacity: 0, x: -8 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: 0.04 * i, duration: 0.3 }}
-                  >
+        <section style={{ marginTop: 32 }}>
+          <h2 className="section-title">Monthly bills</h2>
+          {data.bills.length === 0 ? (
+            <p className="note" style={{ fontSize: 16, margin: "8px 0 16px" }}>
+              Add the regulars, like rent, phone and insurance. Headroom sets that money aside before
+              telling you what's safe.
+            </p>
+          ) : (
+            <>
+              <p className="note">{formatMoney(monthly)} a month in total</p>
+              <ul style={{ marginTop: 6 }}>
+                {data.bills.map((bill) => (
+                  <li key={bill.id}>
                     <Row
+                      icon={<CoinIcon name={billIcon(bill.name)} />}
                       title={bill.name || "Unnamed bill"}
-                      sub={`Day ${bill.dayOfMonth} each month`}
+                      sub={`Due on the ${ordinal(bill.dayOfMonth)}`}
                       value={formatMoney(bill.amount)}
-                      icon={<BillIcon size={20} weight="duotone" />}
                       onClick={() => onEdit({ kind: "bill", bill })}
                     />
-                  </motion.div>
-                );
-              })
-            )}
-          </div>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
           <button
             type="button"
-            onClick={() => onEdit({ kind: "bill", bill: newBill })}
-            style={{
-              marginTop: 12,
-              width: "100%",
-              height: 52,
-              border: "1.5px dashed var(--hairline-strong)",
-              borderRadius: "var(--r-input)",
-              background: "transparent",
-              color: "var(--accent-deep)",
-              fontSize: 15,
-              fontWeight: 600,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: 6,
-            }}
+            className="btn btn--soft"
+            style={{ marginTop: 14 }}
+            onClick={() => onEdit({ kind: "bill", bill: newBill() })}
           >
-            <Plus size={18} weight="bold" />
+            <Icon name="add" />
             Add a bill
           </button>
-        </motion.section>
+        </section>
       </div>
-    </motion.div>
+    </>
   );
 }

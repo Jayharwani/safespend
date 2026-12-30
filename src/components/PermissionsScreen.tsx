@@ -1,7 +1,6 @@
-import { Bell } from "../lib/icons";
-import { motion } from "framer-motion";
-import { staggerContainer, staggerItem } from "../lib/motion";
-import AuroraBackground from "./AuroraBackground";
+import { useMemo } from "react";
+import { moneyColumns } from "../stage/layout";
+import { useStageScene, useStageView } from "../stage/hooks";
 
 interface PermissionsScreenProps {
   onAllow: () => void;
@@ -9,87 +8,36 @@ interface PermissionsScreenProps {
 }
 
 export default function PermissionsScreen({ onAllow, onSkip }: PermissionsScreenProps) {
+  const mark = useStageView("welcome");
+  // One bill the balance can't quite cover: the thing the alert is for.
+  const columns = useMemo(
+    () =>
+      moneyColumns(9, -7, [
+        { name: "Phone", amount: 3 },
+        { name: "Rent", amount: 13 },
+      ]),
+    []
+  );
+  useStageScene(columns, "dusk");
+
   return (
-    <>
-      <AuroraBackground />
-      <div className="app-shell" role="main">
-        <motion.div
-          variants={staggerContainer}
-          initial="initial"
-          animate="animate"
-          style={{
-            flex: 1,
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: "32px 24px",
-            textAlign: "center",
-          }}
-        >
-          <motion.div variants={staggerItem} style={{ marginBottom: "auto" }} />
-
-          <motion.div variants={staggerItem}>
-            <motion.div
-              animate={{ scale: [1, 1.06, 1] }}
-              transition={{ duration: 3.5, repeat: Infinity, ease: "easeInOut" }}
-              style={{
-                width: 92,
-                height: 92,
-                borderRadius: 26,
-                background: "var(--accent)",
-                color: "var(--on-accent)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                margin: "0 auto 28px",
-                boxShadow: "var(--shadow-sm), inset 0 1px 0 rgba(255,255,255,0.22)",
-              }}
-            >
-              <Bell size={40} weight="duotone" />
-            </motion.div>
-            <h1
-              style={{
-                fontSize: 26,
-                fontWeight: 600,
-                letterSpacing: "-0.03em",
-                marginBottom: 12,
-              }}
-            >
-              Get a heads-up before you dip
-            </h1>
-            <p
-              style={{
-                fontSize: 16,
-                color: "var(--ink-soft)",
-                lineHeight: 1.5,
-                maxWidth: 320,
-                margin: "0 auto",
-                fontWeight: 500,
-              }}
-            >
-              We'll only ping you when an upcoming bill would push your balance low. Nothing else.
-            </p>
-          </motion.div>
-
-          <motion.div
-            variants={staggerItem}
-            style={{
-              width: "100%",
-              display: "grid",
-              gap: 10,
-              marginTop: "auto",
-            }}
-          >
-            <button type="button" onClick={onAllow} className="btn-primary">
-              Turn on alerts
-            </button>
-            <button type="button" onClick={onSkip} className="btn-text">
-              Maybe later
-            </button>
-          </motion.div>
-        </motion.div>
+    <div className="screen" role="main">
+      <section className="sky-part on-sky" style={{ flex: 1, minHeight: 440 }}>
+        <h1 className="title">Hear about a dip before it happens</h1>
+        <p className="lede">
+          Headroom can alert you when a bill is about to take you below zero. It checks each time you open the
+          app, and stays quiet the rest of the time.
+        </p>
+        <div ref={mark} className="ground-mark" />
+      </section>
+      <div className="ground-part" style={{ flex: "none", paddingTop: 12, paddingBottom: "calc(var(--safe-b) + 16px)" }}>
+        <button type="button" onClick={onAllow} className="btn">
+          Turn on alerts
+        </button>
+        <button type="button" onClick={onSkip} className="btn btn--quiet" style={{ marginTop: 4 }}>
+          Not now
+        </button>
       </div>
-    </>
+    </div>
   );
 }

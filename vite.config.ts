@@ -1,8 +1,27 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 import pkg from "./package.json";
+
+/**
+ * Moves the built stylesheet below the loader. The loader only needs its own
+ * inline CSS, so it can appear while everything else is still downloading.
+ */
+function loaderFirst(): Plugin {
+  return {
+    name: "loader-first",
+    apply: "build",
+    transformIndexHtml: {
+      order: "post",
+      handler(html) {
+        const sheet = html.match(/[ \t]*<link rel="stylesheet"[^>]*>\n?/)?.[0];
+        if (!sheet) throw new Error("loader-first: no stylesheet found in the built page");
+        return html.replace(sheet, "").replace("</body>", `  ${sheet.trim()}\n  </body>`);
+      },
+    },
+  };
+}
 
 export default defineConfig({
   define: {
@@ -11,9 +30,10 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    loaderFirst(),
     VitePWA({
       registerType: "autoUpdate",
-      injectRegister: "auto",
+      injectRegister: "script-defer",
       includeAssets: [
         "favicon.svg",
         "favicon-48.png",
@@ -23,14 +43,14 @@ export default defineConfig({
       manifest: {
         name: "Headroom",
         short_name: "Headroom",
-        description: "Know what you can safely spend today — before payday.",
+        description: "Know what you can safely spend before payday.",
         id: "/",
         start_url: "/",
         scope: "/",
         display: "standalone",
         orientation: "portrait",
-        background_color: "#F5F7F6",
-        theme_color: "#F5F7F6",
+        background_color: "#0E43A3",
+        theme_color: "#0E43A3",
         categories: ["finance", "productivity"],
         icons: [
           { src: "pwa-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
@@ -45,22 +65,6 @@ export default defineConfig({
         clientsClaim: true,
         // Custom SW code for handling notification taps.
         importScripts: ["notification-sw.js"],
-        runtimeCaching: [
-          {
-            urlPattern: ({ url }) => url.origin === "https://fonts.googleapis.com",
-            handler: "StaleWhileRevalidate",
-            options: { cacheName: "google-fonts-stylesheets" },
-          },
-          {
-            urlPattern: ({ url }) => url.origin === "https://fonts.gstatic.com",
-            handler: "CacheFirst",
-            options: {
-              cacheName: "google-fonts-webfonts",
-              expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 365 },
-              cacheableResponse: { statuses: [0, 200] },
-            },
-          },
-        ],
       },
       devOptions: { enabled: false },
     }),

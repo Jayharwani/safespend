@@ -44,7 +44,7 @@ export function aggregateSpends(
     }
     const total = bars.reduce((a, b) => a + b.amount, 0);
     const prevTotal = sumSpendsBetween(spends, subDays(t, 13), subDays(t, 7));
-    return { bars, total, prevTotal, periodLabel: "this week", prevLabel: "last week" };
+    return { bars, total, prevTotal, periodLabel: "in the last 7 days", prevLabel: "the 7 days before" };
   }
 
   // month: last 4 weeks
@@ -53,12 +53,12 @@ export function aggregateSpends(
     const end = subDays(t, w * 7);
     const start = subDays(end, 6);
     bars.push({
-      label: w === 0 ? "This wk" : `${w}w ago`,
+      label: w === 0 ? "This week" : w === 1 ? "Last week" : `${w} weeks ago`,
       sublabel: `${format(start, "MMM d")}–${format(end, "MMM d")}`,
       amount: sumSpendsBetween(spends, start, end),
     });
   }
   const total = bars.reduce((a, b) => a + b.amount, 0);
   const prevTotal = sumSpendsBetween(spends, subDays(t, 55), subDays(t, 28));
-  return { bars, total, prevTotal, periodLabel: "this month", prevLabel: "last month" };
+  return { bars, total, prevTotal, periodLabel: "in the last 4 weeks", prevLabel: "the 4 weeks before" };
 }

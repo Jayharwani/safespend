@@ -17,7 +17,7 @@ export function getHeadsUp(p: BudgetProjection, paydayLabel: string): HeadsUp | 
   if (p.daysUntilPayday === 0) {
     return {
       level: "payday",
-      message: "It's payday — your new cycle starts now.",
+      message: "It's payday. A new stretch starts now.",
       tag: "headroom-payday",
       notify: true,
     };
@@ -28,7 +28,7 @@ export function getHeadsUp(p: BudgetProjection, paydayLabel: string): HeadsUp | 
     const when = p.lowestBalanceLabel || paydayLabel;
     return {
       level: "over",
-      message: `Heads up — you're on track to dip about ${short} below zero around ${when}. Want to adjust?`,
+      message: `You're on track to be ${short} below zero around ${when}.`,
       tag: "headroom-dip",
       notify: true,
     };
@@ -37,7 +37,7 @@ export function getHeadsUp(p: BudgetProjection, paydayLabel: string): HeadsUp | 
   if (p.status === "tight") {
     return {
       level: "tight",
-      message: `Getting tight — about ${formatMoney(p.safeToSpend)} left until ${paydayLabel}. Easy does it.`,
+      message: `${formatMoney(p.safeToSpend)} has to last until ${paydayLabel}. Easy does it.`,
       tag: "headroom-tight",
       notify: false,
     };

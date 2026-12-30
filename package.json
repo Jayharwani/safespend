@@ -9,20 +9,20 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@phosphor-icons/react": "^2.1.7",
-    "canvas-confetti": "^1.9.4",
     "date-fns": "^4.1.0",
     "framer-motion": "^12.40.0",
     "idb": "^8.0.3",
-    "lucide-react": "^0.511.0",
     "react": "^19.1.0",
-    "react-dom": "^19.1.0"
+    "react-dom": "^19.1.0",
+    "three": "^0.188.0"
   },
   "devDependencies": {
+    "@fontsource-variable/google-sans-flex": "^6.0.1",
+    "@material-symbols/svg-400": "^0.51.0",
     "@tailwindcss/vite": "^4.1.8",
-    "@types/canvas-confetti": "^1.9.0",
     "@types/react": "^19.1.6",
     "@types/react-dom": "^19.1.5",
+    "@types/three": "^0.188.0",
     "@vitejs/plugin-react": "^4.5.0",
     "sharp": "^0.34.5",
     "tailwindcss": "^4.1.8",
