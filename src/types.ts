@@ -1,11 +1,8 @@
 export type PayFrequency = "weekly" | "fortnightly" | "monthly";
-
 export type CurrencyCode = "USD" | "INR" | "GBP" | "EUR";
-
 export type WeekStart = "monday" | "sunday";
 
-export type EntryType = "bill" | "income" | "spend";
-
+/** A bill that comes back every month. */
 export interface Bill {
   id: string;
   name: string;
@@ -13,21 +10,41 @@ export interface Bill {
   dayOfMonth: number;
 }
 
+/** Something that happened, or falls due, once. */
 export interface OneOffEntry {
   id: string;
   name: string;
   amount: number;
+  /** YYYY-MM-DD, a local date. */
   date: string;
-  type: EntryType;
+  type: "bill" | "income" | "spend";
 }
 
+/** The one saved record. Fields are only ever added, never renamed. */
 export interface AppData {
   balance: number;
   payAmount: number;
+  /** YYYY-MM-DD, a local date. */
   nextPayday: string;
   payFrequency: PayFrequency;
   bills: Bill[];
   oneOffs: OneOffEntry[];
+  setupComplete: boolean;
+  currency: CurrencyCode;
+  weekStart: WeekStart;
+  /** Set while the app is showing the sample money. */
+  sample?: boolean;
+
+  // Added in version 2
+  /** Bills due before this day have already come off the balance. */
+  settledOn: string;
+  /** The payday that was picked. Later ones are counted from it, so the 31st stays the 31st. */
+  payAnchor: string;
+  reminders: boolean;
+  /** The setup question to come back to. 0 means setup has not started. */
+  setupStep: 0 | 1 | 2 | 3;
+
+  // Not used any more. Kept so older backups and saved data stay whole.
   welcomeSeen: boolean;
   onboardingComplete: boolean;
   signedUp: boolean;
@@ -35,51 +52,4 @@ export interface AppData {
   allSetSeen: boolean;
   lastPaydayCelebrated: string;
   lastNotified: string;
-  setupComplete: boolean;
-  currency: CurrencyCode;
-  weekStart: WeekStart;
-  /** Set while the app is showing the built-in example. */
-  sample?: boolean;
-}
-
-export interface UpcomingBill {
-  /** The id of the monthly bill or one-time entry it comes from. */
-  id: string;
-  oneOff: boolean;
-  name: string;
-  amount: number;
-  date: Date;
-  dateLabel: string;
-}
-
-export type BudgetStatus = "healthy" | "tight" | "over";
-export type TabId = "home" | "plan" | "menu";
-
-export interface DayProjection {
-  date: Date;
-  dateLabel: string;
-  balance: number;
-  events: string[];
-}
-
-export interface BudgetProjection {
-  safeToSpend: number;
-  dailyAllowance: number;
-  /** 0 on payday itself. */
-  daysUntilPayday: number;
-  /** The next payday still ahead, rolled forward from the saved one. */
-  nextPayday: Date;
-  paydayLabel: string;
-  totalBillsBeforePayday: number;
-  upcomingBills: UpcomingBill[];
-  /** Due on or after payday, so they don't count yet. */
-  laterBills: UpcomingBill[];
-  status: BudgetStatus;
-  lowestBalance: number;
-  lowestBalanceDate: Date | null;
-  lowestBalanceLabel: string;
-  goesNegative: boolean;
-  negativeDate: Date | null;
-  negativeDateLabel: string;
-  chartData: DayProjection[];
 }

@@ -1,0 +1,586 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#DDF5E6">
+<title>Headroom redesign</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400..800&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,0..1,0&display=block">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js"}}</script>
+<style>
+/* ---------- Material 3 colour roles, generated from the brand green #0A7A52 ---------- */
+:root{
+  --primary:#005F3E; --on-primary:#FFFFFF; --primary-container:#A6F2C6; --on-primary-container:#00291A;
+  --secondary-container:#C3E9D1; --on-secondary-container:#1F3D2D;
+  --surface:#F6FBF5; --surface-low:#F0F5EF; --surface-container:#EAEFE9; --surface-high:#E5E9E4; --surface-lowest:#FFFFFF;
+  --on-surface:#181D19; --on-surface-variant:#3E4942; --outline:#6E7A72; --outline-variant:#BEC9C0;
+  --error:#BA1A1A; --inverse-surface:#2C322E; --inverse-on-surface:#EDF2EC; --inverse-primary:#7BD9A9;
+  --stage:#DDF5E6; --shade:#0032204D;                         /* behind the shape. Changes with the state */
+  /* shape */
+  --xs:4px; --s:8px; --m:12px; --l:16px; --l2:20px; --xl:28px; --xl2:32px; --xxl:48px; --full:999px;
+  /* Material expressive motion, web values. spatial = things that move, effects = colour and opacity */
+  --spatial-fast:350ms cubic-bezier(.42,1.67,.21,.90); --spatial:500ms cubic-bezier(.38,1.21,.22,1); --spatial-slow:650ms cubic-bezier(.39,1.29,.35,.98);
+  --effects-fast:150ms cubic-bezier(.31,.94,.34,1); --effects:200ms cubic-bezier(.34,.80,.34,1); --effects-slow:300ms cubic-bezier(.34,.88,.34,1);
+  --top:max(env(safe-area-inset-top),8px); --bottom:env(safe-area-inset-bottom); --nav:calc(72px + var(--bottom));
+}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+:root{padding:0;color-scheme:light}
+html,body{height:100%;overflow:hidden}
+body{font:400 16px/24px "Google Sans Flex",system-ui,sans-serif;color:var(--on-surface);background:var(--stage);-webkit-font-smoothing:antialiased;user-select:none}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;text-align:left}
+:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
+.i{font-family:"Material Symbols Rounded";font-size:24px;line-height:1;font-feature-settings:"liga";font-variation-settings:"FILL" 0,"wght" 500;flex:none;width:1em;overflow:hidden;white-space:nowrap}
+.i.f{font-variation-settings:"FILL" 1,"wght" 500}
+/* ---------- type: Material scale. size / line height, emphasized weight ---------- */
+.display{font-size:36px;line-height:44px;font-weight:600;letter-spacing:-.02em;text-wrap:balance}      /* display small */
+.headline{font-size:28px;line-height:36px;font-weight:600;letter-spacing:-.015em;text-wrap:balance}    /* headline medium */
+.head-s{font-size:24px;line-height:32px;font-weight:600;letter-spacing:-.01em;text-wrap:balance}       /* headline small */
+.title{font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.005em}                         /* title large */
+.label{font-size:16px;line-height:24px;font-weight:600}                                                /* title medium */
+.small{font-size:14px;line-height:20px}                                                                /* body medium */
+.quiet{color:var(--on-surface-variant)}
+.nums{font-variant-numeric:tabular-nums}
+/* ---------- frame ---------- */
+.phone{position:relative;width:100%;height:100dvh;overflow:hidden;background:var(--stage);transition:background 600ms ease;isolation:isolate}
+@media (min-width:600px){body{display:grid;place-items:center;background:#CFE3D7}.phone{width:390px;height:min(844px,96vh);border-radius:44px;box-shadow:0 0 0 10px #10201A,0 40px 80px -24px rgba(0,60,40,.5)}}
+canvas{position:absolute;inset:0;width:100%;height:100%;z-index:5;pointer-events:none}
+.scr{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;z-index:1;opacity:0;visibility:hidden;transition:opacity var(--effects),visibility 0s 200ms}
+.scr::-webkit-scrollbar{display:none}
+.scr.on{opacity:1;visibility:visible;transition:opacity var(--effects)}
+.scr.plain{background:var(--surface);padding:calc(var(--top) + 8px) 16px calc(var(--nav) + 104px)}
+#shade{position:absolute;left:0;top:0;width:300px;height:56px;margin:-28px 0 0 -150px;z-index:5;pointer-events:none;border-radius:50%;background:radial-gradient(closest-side,var(--shade),transparent);opacity:0}
+/* ---------- the number that sits on the shape ---------- */
+#glass{position:absolute;inset:0;z-index:6;pointer-events:none}
+#num{position:absolute;left:0;top:0;pointer-events:none;will-change:transform;color:#fff;text-align:center;width:300px;margin:-74px 0 0 -150px;height:148px;transition:opacity var(--effects),color 400ms}
+#num .big{font-size:100px;line-height:104px;font-weight:700;letter-spacing:-.05em;display:flex;justify-content:center}
+#num .big.s{font-size:78px}#num .big.xs{font-size:62px}
+#num .cap{font-size:var(--cap,22px);line-height:1.27;font-weight:600}
+.roll{display:inline-block;height:1.04em;overflow:hidden;padding:0 .04em;margin:0 -.04em}
+.roll b{display:block;font-weight:inherit;transition:transform 620ms cubic-bezier(.38,1.21,.22,1);transform:translateY(calc(var(--d)*-1.04em))}
+.roll b u{display:block;height:1.04em;line-height:1.04em;text-decoration:none}
+/* ---------- Today ---------- */
+.bar{position:absolute;inset:0 0 auto;height:calc(64px + var(--top));padding:var(--top) 16px 0 72px;display:flex;align-items:center;z-index:2;background:var(--surface);opacity:0;transition:opacity var(--effects);pointer-events:none}
+.bar.on{opacity:1}
+.day{position:absolute;top:var(--top);left:24px;height:64px;display:flex;align-items:center;color:var(--on-surface)}
+#hit{position:absolute;left:50%;transform:translateX(-50%);border-radius:50%}
+.say .headline{min-height:72px;display:grid;align-items:center}
+.say{pointer-events:none}.say .btn{pointer-events:auto}
+.say{position:relative;text-align:center;padding:0 28px;display:grid;justify-items:center;gap:20px}
+.btn{height:56px;padding:0 28px 0 20px;border-radius:var(--full);background:var(--primary);color:var(--on-primary);display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:16px;font-weight:600;position:relative;overflow:hidden;transition:border-radius var(--spatial-fast),opacity var(--effects)}
+.btn.plain{padding:0 28px}
+.btn.wide{width:100%;padding:0 24px}
+.btn.tonal{background:var(--secondary-container);color:var(--on-secondary-container)}
+.btn.text{background:none;color:var(--primary);height:48px}
+.btn::after,.row::after,.key::after,.tab .pill::after{content:"";position:absolute;inset:0;background:currentColor;opacity:0;transition:opacity var(--effects-fast);border-radius:inherit}
+.btn:active::after,.row:active::after,.key:active::after,.tab:active .pill::after{opacity:.1}
+.btn:active{border-radius:var(--l)}                 /* Material: buttons get squarer when pressed */
+.btn:disabled{background:rgba(24,29,25,.1);color:rgba(24,29,25,.62)}
+.road{position:relative;margin-top:28px;background:var(--surface);border-radius:var(--xxl) var(--xxl) 0 0;padding:26px 20px calc(var(--nav) + 110px)}
+.road h2{padding:0 8px 14px}
+.road svg.wave{position:absolute;left:38px;top:110px;width:20px;overflow:visible}
+.wave path{fill:none;stroke-width:4;stroke-linecap:round}
+.stop{position:relative;display:flex;align-items:center;gap:18px;width:100%;min-height:84px;border-radius:var(--l2);padding:0 8px 0 4px}
+.blob{width:56px;height:56px;display:grid;place-items:center;color:var(--on-primary-container);position:relative;flex:none;transform:scale(.6);opacity:0;transition:transform var(--spatial-slow),opacity var(--effects)}
+.blob svg{position:absolute;inset:0;width:100%;height:100%}
+.blob .i{position:relative}
+.stop.in .blob{transform:none;opacity:1}
+.grow{flex:1;min-width:0}
+.stop .amt{color:var(--on-surface-variant)}
+/* ---------- navigation bar, FAB, snackbar ---------- */
+.nav{position:absolute;inset:auto 0 0;height:var(--nav);padding-bottom:var(--bottom);background:var(--surface-container);display:grid;grid-template-columns:repeat(3,1fr);z-index:3;transform:translateY(105%);transition:transform var(--spatial)}
+.nav.on{transform:none}
+.tab{display:grid;justify-items:center;align-content:center;gap:4px;font-size:12px;line-height:16px;font-weight:500;color:var(--on-surface-variant)}
+.pill{width:64px;height:32px;border-radius:var(--full);display:grid;place-items:center;position:relative;overflow:hidden}
+.pill::before{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--secondary-container);transform:scaleX(0);transition:transform var(--spatial-fast)}
+.pill .i{position:relative}
+.tab.on{color:var(--on-surface);font-weight:700}.tab.on .pill::before{transform:none}.tab.on .i{font-variation-settings:"FILL" 1,"wght" 500}
+.fab{position:absolute;right:16px;bottom:calc(var(--nav) + 16px);z-index:3;height:64px;border-radius:var(--l2);padding:0 24px 0 20px;box-shadow:0 1px 3px rgba(0,40,25,.2),0 6px 16px rgba(0,60,38,.22);transform:translateY(90px) scale(.6);opacity:0;pointer-events:none;transition:transform var(--spatial),opacity var(--effects),border-radius var(--spatial-fast)}
+.fab.on{transform:none;opacity:1;pointer-events:auto}.snacking .fab.on{transform:translateY(-64px)}
+.snack{position:absolute;left:16px;right:16px;bottom:calc(var(--nav) + 12px);z-index:4;height:52px;border-radius:var(--m);background:var(--inverse-surface);color:var(--inverse-on-surface);display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 18px;transform:translateY(24px);opacity:0;pointer-events:none;transition:transform var(--spatial),opacity var(--effects)}
+.snack.on{transform:none;opacity:1;pointer-events:auto}.snack button{color:var(--inverse-primary);font-weight:600;padding:12px}
+/* ---------- bottom sheet, keypad, chips ---------- */
+.scrim{position:absolute;inset:0;z-index:4;background:var(--stage);opacity:0;pointer-events:none;transition:opacity var(--effects-slow)}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{position:absolute;inset:auto 0 0;z-index:9;background:var(--surface);border-radius:var(--xl2) var(--xl2) 0 0;padding:12px 16px calc(16px + var(--bottom));transform:translateY(105%);visibility:hidden;transition:transform var(--spatial),visibility 0s 500ms}
+.sheet.on{transform:none;visibility:visible;transition:transform var(--spatial)}
+.phone.asking #setup{opacity:0}.phone.asking #setup .hot{pointer-events:none}
+.duo{display:grid;grid-auto-flow:column;grid-auto-columns:1fr}
+.grab{width:32px;height:4px;border-radius:4px;background:var(--outline);margin:0 auto 10px}
+.sum{font-size:57px;line-height:64px;font-weight:600;letter-spacing:-.035em;text-align:center}
+.sum.zero{color:var(--outline)}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0 12px}
+.key{height:clamp(46px,7.4dvh,62px);border-radius:32px;background:var(--surface-high);display:grid;place-items:center;font-size:28px;font-weight:500;position:relative;overflow:hidden;transition:border-radius var(--spatial-fast)}
+.key:active{border-radius:14px}                       /* same press change as the Android dialer */
+.key.alt{background:var(--secondary-container)}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:10px -16px 0;padding:0 16px}
+.chip{flex:none;height:44px;padding:0 16px 0 12px;border-radius:var(--m);border:1px solid var(--outline-variant);display:flex;align-items:center;gap:8px;font-weight:500;font-size:14px;transition:border-radius var(--spatial-fast),background var(--effects)}
+.chip .i{font-size:20px}
+.chip.on{background:var(--secondary-container);border-color:transparent;border-radius:22px}
+/* ---------- Material list: grouped rows with 2px gaps ---------- */
+.list{display:grid;gap:2px;margin:0 0 24px}
+.row{display:flex;align-items:center;gap:16px;min-height:72px;padding:10px 16px;background:var(--surface-lowest);border-radius:var(--xs);width:100%;position:relative;overflow:hidden}
+.list>:first-child{border-top-left-radius:var(--l2);border-top-right-radius:var(--l2)}.list>:last-child{border-bottom-left-radius:var(--l2);border-bottom-right-radius:var(--l2)}
+.sec{padding:0 16px 10px;font-weight:600;color:var(--primary)}
+.group{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:3px}
+.group button{height:48px;text-align:center;font-weight:600;font-size:14px;background:var(--surface-container);border-radius:var(--s);transition:border-radius var(--spatial-fast),background var(--effects),color var(--effects)}
+.group button:first-child{border-radius:24px 8px 8px 24px}.group button:last-child{border-radius:8px 24px 24px 8px}
+.group button.on{background:var(--primary);color:#fff;border-radius:24px}
+.switch{width:52px;height:32px;border-radius:16px;background:var(--surface-high);border:2px solid var(--outline);position:relative;flex:none;transition:background var(--effects)}
+.switch i{position:absolute;left:6px;top:6px;width:16px;height:16px;border-radius:50%;background:var(--outline);transition:transform var(--spatial-fast),background var(--effects)}
+.switch.on{background:var(--primary);border-color:var(--primary)}.switch.on i{transform:translateX(20px) scale(1.5);background:#fff}
+/* ---------- the one chart ---------- */
+.chart{display:grid;grid-template-columns:repeat(var(--n),1fr);height:188px;margin:28px 4px 24px;border-bottom:1px solid var(--outline-variant)}
+.chart button{display:grid;align-content:end;justify-items:center;position:relative}
+.chart i{width:28px;border-radius:10px 10px 0 0;background:var(--secondary-container);height:calc(var(--h)*1px);transition:height var(--spatial-slow),background var(--effects)}
+.chart .on i{background:var(--primary)}
+.chart span{position:absolute;bottom:-28px;font-size:14px;color:var(--on-surface-variant)}.chart .on span{color:var(--on-surface);font-weight:700}
+/* ---------- intro and setup ---------- */
+#setup .key:not(.alt),#setup .group button:not(.on){background:var(--surface-lowest)}
+.ui{position:absolute;inset:0;z-index:8;pointer-events:none;opacity:0;transition:opacity var(--effects)}
+.ui.on{opacity:1}.ui.on .hot{pointer-events:auto}
+.brand{position:absolute;top:var(--top);left:24px;height:56px;display:flex;align-items:center;font-weight:700;font-size:22px;letter-spacing:-.01em;color:var(--primary)}
+.skip{position:absolute;top:calc(var(--top) + 4px);right:12px;padding:0 14px}
+.lines{position:absolute;left:24px;right:24px;top:calc(var(--top) + 68px)}
+.lines p{position:absolute;inset:0 0 auto}
+.lines span{display:inline-block;opacity:0;transform:translateY(22px);transition:opacity var(--effects-slow),transform var(--spatial-slow);transition-delay:calc(var(--k)*38ms);margin-right:.24em}
+.lines .on span{opacity:1;transform:none}.lines p:not(.on) span{transition-delay:0ms;transition-duration:160ms}
+.more{text-wrap:balance;position:absolute;left:24px;right:40px;top:calc(var(--top) + 168px);opacity:0;transform:translateY(16px);transition:opacity var(--effects-slow) 500ms,transform var(--spatial-slow) 500ms}.end .more{opacity:1;transform:none}
+.foot{position:absolute;left:16px;right:16px;bottom:calc(16px + var(--bottom));display:grid;gap:6px}
+#intro.on{pointer-events:auto}#intro [hidden]{display:none}
+#intro .foot{transform:translateY(24px);opacity:0;transition:transform var(--spatial-slow),opacity var(--effects-slow)}
+#intro.end .foot{transform:none;opacity:1}#intro:not(.end) .foot *{pointer-events:none}#intro.end .skip{opacity:0;pointer-events:none}
+.tagi{position:absolute;left:0;top:0;width:80px;margin:-14px 0 0 -40px;text-align:center;color:var(--on-primary-container);opacity:0;transition:opacity var(--effects-slow);z-index:6;pointer-events:none}
+.tagi.on{opacity:1}.tagi .i{font-size:28px}.tagi em{display:block;font-style:normal;font-weight:600;font-size:14px;line-height:20px;opacity:0;transform:translateY(19px);transition:opacity var(--effects-slow)}.tagi.name em{opacity:1}
+.ask{position:absolute;left:16px;right:16px;top:calc(var(--top) + 216px);text-align:center}
+.prog{position:absolute;top:var(--top);left:12px;right:28px;height:56px;display:flex;align-items:center;gap:12px}
+.prog svg{flex:1;height:14px;overflow:visible}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:2px 0;margin:14px 4px 16px;text-align:center}
+.cal small{font-size:12px;color:var(--on-surface-variant);line-height:24px}
+.cal button{height:44px;text-align:center;border-radius:22px;font-weight:500;position:relative}
+.cal button.on{background:var(--primary);color:#fff;font-weight:700}.cal button:disabled{opacity:.35}.cal .now{box-shadow:inset 0 0 0 1px var(--primary)}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}
+.tile{height:64px;border-radius:var(--l2);background:var(--surface-lowest);display:flex;align-items:center;gap:12px;padding:0 16px;font-weight:600;transition:border-radius var(--spatial-fast),background var(--effects)}
+.tile:active{border-radius:var(--xl2)}.tile.on{background:var(--primary-container)}.tile .ok{margin-left:auto;font-size:20px}
+@media (max-height:720px){.ask{top:calc(var(--top) + 150px)}.display{font-size:32px;line-height:40px}.sum{font-size:45px;line-height:52px}.tile{height:54px}}
+@media (max-height:600px){.cal button{height:38px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;transition-delay:0s!important}}
+</style>
+</head>
+<body>
+<div class="phone" id="phone">
+  <main class="scr" id="today">
+    <div class="day title" id="day"></div>
+    <button id="hit" aria-label=""></button>
+    <div class="say" id="say"></div>
+    <section class="road" id="road"></section>
+  </main>
+  <main class="scr plain" id="spending"></main>
+  <main class="scr plain" id="settings"></main>
+  <div class="bar title" id="bar"></div>
+  <nav class="nav" id="nav"></nav>
+  <button class="btn fab" id="fab"><span class="i">add</span>Add spend</button>
+  <div class="snack" id="snack" role="status"></div>
+  <div class="scrim" id="scrim"></div>
+  <div id="shade"></div>
+  <canvas id="gl" aria-hidden="true"></canvas>
+  <div id="tags"></div>
+  <div id="glass"><div id="num" aria-hidden="true"><div class="big"></div><div class="cap"></div></div></div>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
+  <div class="ui" id="intro"><div class="brand">Headroom</div><button class="btn text skip hot" id="skip">Skip</button><div class="lines display" id="lines"></div><p class="more quiet">Headroom shows you one number: what you can spend today.</p>
+    <div class="foot"><button class="btn wide hot" id="start">Get started</button><button class="btn text wide hot" id="sample">Look around with sample money</button></div></div>
+  <div class="ui" id="setup"></div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+/* ============================================================
+   THE SHAPE: one 3D Material shape, used by the whole app.
+   1 world unit = 1 CSS pixel. Renders only while something moves.
+   ============================================================ */
+const TAU = Math.PI * 2, R = 160, HALF = 31, BEVEL = 30, DOME = 0.95;
+
+/* Material springs: x'' = -k(x - target) - 2 z sqrt(k) x' */
+class Spring {
+  constructor(v, k = 380, z = 0.8) { this.v = this.t = v; this.d = 0; this.k = k; this.z = z; }
+  to(t, k, z) { this.t = t; if (k) this.k = k; if (z) this.z = z; return this; }
+  set(v) { this.v = this.t = v; this.d = 0; }
+  step(dt) {
+    if (Spring.still) { this.v = this.t; this.d = 0; return false; }   // reduced motion: no travel, just the end
+    for (let i = 0; i < 4; i++) { const h = dt / 4; this.d += (-this.k * (this.v - this.t) - 2 * this.z * Math.sqrt(this.k) * this.d) * h; this.v += this.d * h; }
+    if (Math.abs(this.v - this.t) < 1e-3 && Math.abs(this.d) < 1e-2) { this.v = this.t; this.d = 0; return false; }
+    return true;
+  }
+}
+const mix = (a, b, t) => a + (b - a) * t;
+
+/* Edge of the shape. w = how much of [9-sided cookie, 6-sided cookie, 4-sided cookie] */
+const edge = (a, w) => R * (1 + w[0] * 0.042 * Math.cos(9 * a) + w[1] * 0.062 * Math.cos(6 * a) + w[2] * 0.1 * Math.cos(4 * a));
+
+/* A solid with N points round the outline: domed cap, soft bevel, flat side, bevel, back */
+class Solid {
+  constructor(N, material) {
+    this.N = N; this.rings = [];
+    for (let j = 6; j >= 1; j--) this.rings.push([1 - j / 6, 0, 1]);           // cap, centre outwards
+    for (let j = 0; j <= 7; j++) this.rings.push([1, j / 7 * Math.PI / 2, 1]);  // front bevel
+    for (let j = 7; j >= 0; j--) this.rings.push([1, j / 7 * Math.PI / 2, -1]); // back bevel
+    this.rings.push([0, 0, -1]);
+    const M = this.rings.length, g = this.geo = new THREE.BufferGeometry(), idx = [];
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * M * 3), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N * M * 3), 3));
+    for (let k = 0; k < M - 1; k++) for (let i = 0; i < N; i++) { const a = k * N + i, b = k * N + (i + 1) % N, c = a + N, d = b + N; idx.push(a, c, b, b, c, d); }
+    g.setIndex(idx); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), R * 1.4);
+    this.mesh = new THREE.Mesh(g, material); this.pts = new Float32Array(N * 5);
+  }
+  /* a0..a1 = the slice. cut: 0 = no visible seam, 1 = a real gap with rounded edges */
+  shape(a0, a1, w, cut) {
+    const N = this.N, P = this.pts, A = a1 - a0, full = A > TAU - 1e-3;
+    if (full) for (let i = 0; i < N; i++) { const a = a0 + i / N * TAU, r = edge(a, w); P[i * 5] = r * Math.cos(a); P[i * 5 + 1] = r * Math.sin(a); P[i * 5 + 4] = 1; }
+    else {
+      const s = Math.sin(A / 2), g = Math.min(5 * cut, 30 * s), mid = (a0 + a1) / 2, f = Math.min(42 * cut, 90 * s) + 0.01, e = mix(0, .56, cut), tip = A < Math.PI ? Math.min(118, 30 / Math.tan(A / 2)) * cut + .01 : f * .7;
+      /* a thin slice gets a thinner bevel at its tip, so the surface never folds */
+      const eT = A < Math.PI ? Math.min(e, tip * s * s / Math.cos(A / 2) / BEVEL * .85) : e;
+      const px = Math.cos(mid) * g / Math.max(s, .05), py = Math.sin(mid) * g / Math.max(s, .05), raw = [];
+      const E = (a, sg, t) => [-sg * Math.sin(a) * g + Math.cos(a) * t, sg * Math.cos(a) * g + Math.sin(a) * t];
+      const t0 = px * Math.cos(a0) + py * Math.sin(a0), t1 = px * Math.cos(a1) + py * Math.sin(a1);
+      const s0 = a0 + Math.asin(g / edge(a0, w)), s1 = a1 - Math.asin(g / edge(a1, w)), r0 = Math.sqrt(edge(s0, w) ** 2 - g * g), r1 = Math.sqrt(edge(s1, w) ** 2 - g * g);
+      const bez = (a, b, c, e0, e1) => { for (let i = 0; i <= 8; i++) { const t = i / 8, u = 1 - t; raw.push([u * u * a[0] + 2 * u * t * b[0] + t * t * c[0], u * u * a[1] + 2 * u * t * b[1] + t * t * c[1], mix(e0, e1, t)]); } };
+      const arc = a => { const r = edge(a, w); return [r * Math.cos(a), r * Math.sin(a)]; }, fa = f / R;
+      /* where the side line meets the tangent of the outer edge, so corners stay smooth */
+      const ctl = (a, sg, th, r) => { const q = arc(th), u = arc(th + .01), v = arc(th - .01), tx = u[0] - v[0], ty = u[1] - v[1], o = E(a, sg, 0), dx = Math.cos(a), dy = Math.sin(a), det = dx * ty - dy * tx, t = ((q[0] - o[0]) * ty - (q[1] - o[1]) * tx) / (det || 1e-6); return E(a, sg, Math.max(r - f * .8, Math.min(r + 16, t))); };
+      bez(E(a1, -1, t1 + tip), [px, py], E(a0, 1, t0 + tip), eT, eT);
+      bez(E(a0, 1, r0 - f), ctl(a0, 1, s0 + fa, r0), arc(s0 + fa), e, e);
+      const n = Math.max(8, Math.round((s1 - s0) * 26)); for (let i = 1; i < n; i++) { const u = i / n, d = Math.min(u, 1 - u) * (s1 - s0 - 2 * fa) / .3; raw.push([...arc(mix(s0 + fa, s1 - fa, u)), mix(e, 1, Math.min(1, d) ** 2 * (3 - 2 * Math.min(1, d)))]); }
+      bez(arc(s1 - fa), ctl(a1, -1, s1 - fa, r1), E(a1, -1, r1 - f), e, e);
+      const L = [0]; for (let i = 1; i <= raw.length; i++) { const p = raw[i - 1], q = raw[i % raw.length]; L.push(L[i - 1] + Math.hypot(q[0] - p[0], q[1] - p[1])); }
+      for (let i = 0, j = 0; i < N; i++) { const l = i / N * L[raw.length]; while (L[j + 1] < l) j++; const p = raw[j], q = raw[(j + 1) % raw.length], t = (l - L[j]) / (L[j + 1] - L[j] || 1); P[i * 5] = mix(p[0], q[0], t); P[i * 5 + 1] = mix(p[1], q[1], t); P[i * 5 + 4] = mix(p[2], q[2], t); }
+    }
+    for (let i = 0; i < N; i++) { const a = (i + N - 1) % N * 5, b = (i + 1) % N * 5, tx = P[b] - P[a], ty = P[b + 1] - P[a + 1], l = Math.hypot(tx, ty) || 1; P[i * 5 + 2] = ty / l; P[i * 5 + 3] = -tx / l; }
+    const c = full ? 0 : R * .5 * (1 - A / TAU), m = (a0 + a1) / 2, cx = c * Math.cos(m), cy = c * Math.sin(m), pos = this.geo.attributes.position.array, nor = this.geo.attributes.normal.array; let o = 0;
+    for (const [cap, phi, side] of this.rings) {
+      const sp = Math.sin(phi), cp = Math.cos(phi), top = cap < 1;
+      for (let i = 0; i < N; i++, o += 3) {
+        const q = i * 5, b = BEVEL * P[q + 4], inset = top ? b : b * (1 - sp);
+        let x = P[q] - P[q + 2] * inset, y = P[q + 1] - P[q + 3] * inset;
+        if (cap < 1) { x = mix(cx, x, cap); y = mix(cy, y, cap); }
+        const rise = top ? 1 : cp, z0 = side * (HALF - BEVEL + BEVEL * rise), k = 1 + DOME * (1 - (x * x + y * y) / (R * R)), dn = 2 * DOME * HALF / (R * R);
+        pos[o] = x; pos[o + 1] = y; pos[o + 2] = z0 * k;
+        const nz = top ? 1 : cp, nr = top ? 0 : sp; let nx = P[q + 2] * nr + x * dn * nz, ny = P[q + 3] * nr + y * dn * nz; const l = Math.hypot(nx, ny, nz) || 1;
+        nor[o] = nx / l; nor[o + 1] = ny / l; nor[o + 2] = side * nz / l;
+      }
+    }
+    this.geo.attributes.position.needsUpdate = this.geo.attributes.normal.needsUpdate = true;
+  }
+}
+
+/* Soft studio light, built in code. No image files. */
+function studio(renderer) {
+  const s = new THREE.Scene(), add = (w, h, x, y, z, c, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
+  s.add(new THREE.Mesh(new THREE.SphereGeometry(20, 32, 16), new THREE.MeshBasicMaterial({ color: '#b9cfc2', side: THREE.BackSide })));
+  add(14, 7, -11, 15, 5, '#f2fff8', 3.4); add(4, 14, 13, 3, 5, '#eafff3', 2.4); add(18, 5, 0, -12, 6, '#ffffff', .7); add(10, 10, 0, 2, -14, '#ffffff', 1.4);
+  const g = new THREE.PMREMGenerator(renderer), t = g.fromScene(s, 0.035).texture; g.dispose(); return t;
+}
+
+class Stage {
+  constructor(canvas) {
+    this.canvas = canvas; const r = this.r = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
+    r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.02;
+    this.scene = new THREE.Scene(); this.scene.environment = studio(r); this.cam = new THREE.PerspectiveCamera(22, 1, 10, 9000);
+    const key = new THREE.DirectionalLight('#ffffff', 1.1); key.position.set(-420, 980, 430); this.scene.add(key);
+    const mat = c => new THREE.MeshPhysicalMaterial({ color: c, roughness: .4, clearcoat: .22, clearcoatRoughness: .3, envMapIntensity: 1, specularIntensity: 1 });
+    this.p = { x: 0, y: 0, s: .01, rx: 0, ry: 0, rz: 0, close: 1, cut: 0, w0: 1, w1: 0, w2: 0, tx: 0, ty: 0, r: 0, g: 0, b: 0 };
+    for (const k in this.p) this.p[k] = new Spring(this.p[k], 170, .82);
+    this.main = new Solid(224, mat('#066a46')); this.scene.add(this.main.mesh);
+    this.slices = []; this.mat = mat; this.color('#066a46', true); this.subs = []; this.last = 0; this.key = '';
+  }
+  color(c, now) { const k = new THREE.Color(c); for (const n of 'rgb') now ? this.p[n].set(k[n]) : this.p[n].to(k[n], 120, 1); this.wake(); }
+  resize(w, h) { this.w = w; this.h = h; this.r.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.position.z = h / 2 / Math.tan(11 * Math.PI / 180); this.cam.updateProjectionMatrix(); this.wake(); }
+  /* list = [{share, color}], shares of the whole. They sit from the top, clockwise. */
+  setSlices(list) {
+    while (this.slices.length > list.length) { const s = this.slices.pop(); s.gone = true; this.scene.remove(s.solid.mesh); s.solid.geo.dispose(); }
+    let a = TAU / 4 + TAU / 18; this.total = list.reduce((t, l) => t + l.share, 0);
+    list.forEach((l, i) => {
+      let s = this.slices[i]; if (!s) { s = this.slices[i] = { solid: new Solid(120, this.mat(l.color)), out: new Spring(0, 150, .74), lift: new Spring(0, 150, .74), dock: new Spring(0, 90, .86), size: new Spring(1, 170, .8), dx: 0, dy: 0, ds: .5 }; this.scene.add(s.solid.mesh); }
+      s.solid.mesh.material.color.set(l.color); s.a1 = a; s.a0 = a -= l.share * TAU;
+    }); this.rest0 = a - (1 - this.total) * TAU; this.rest1 = a; this.key = ''; this.wake();
+  }
+  move(o, k = 170, z = .82) { for (const n in o) this.p[n].to(o[n], k, z); this.wake(); }
+  jump(o) { for (const n in o) this.p[n].set(o[n]); this.wake(); }
+  wake() { if (!this.on && this.w) { this.on = true; this.last = 0; requestAnimationFrame(t => this.tick(t)); } }
+  toScreen(v) { const q = v.clone().project(this.cam); return [(q.x + 1) / 2 * this.w, (1 - q.y) / 2 * this.h]; }
+  tick(t) {
+    const dt = Math.min(.034, this.last ? (t - this.last) / 1000 : .016); this.last = t; let live = false; const p = this.p;
+    for (const k in p) live = p[k].step(dt) || live;
+    for (const s of this.slices) for (const k of ['out', 'lift', 'dock', 'size']) live = s[k].step(dt) || live;
+    this.draw(); for (const f of this.subs) f(this);
+    if (live) requestAnimationFrame(n => this.tick(n)); else this.on = false;
+  }
+  draw() {
+    const p = this.p, w = [p.w0.v, p.w1.v, p.w2.v], cut = Math.max(0, Math.min(1, p.cut.v)), close = Math.max(0, Math.min(1, p.close.v)), key = [w, cut, close, this.rest0].join();
+    if (key !== this.key) {
+      this.key = key; if (!this.slices.length || (close > .999)) this.main.shape(0, TAU, w, 0);
+      else { const half = (TAU - (this.rest1 - this.rest0)) / 2 * close; this.main.shape(this.rest0 - half, this.rest1 + half, w, cut * (1 - close)); }
+      for (const s of this.slices) s.solid.shape(s.a0, s.a1, w, cut);
+    }
+    const m = this.main.mesh; m.material.color.setRGB(p.r.v, p.g.v, p.b.v); m.material.emissive.copy(m.material.color).multiplyScalar(.13); { const x = Math.max(p.r.v, p.g.v, p.b.v, .001), t = c => mix(c / x, 1, .28); m.material.specularColor.setRGB(t(p.r.v), t(p.g.v), t(p.b.v)); }
+    m.position.set(p.x.v - this.w / 2, this.h / 2 - p.y.v, 0); m.rotation.set(p.rx.v + p.ty.v, p.ry.v + p.tx.v, 0); m.rotateZ(p.rz.v); m.scale.setScalar(Math.max(.001, p.s.v)); m.updateMatrix(); m.visible = p.s.v > .03;
+    for (const s of this.slices) {
+      const q = s.solid.mesh, mid = (s.a0 + s.a1) / 2, k = Math.max(0, Math.min(1, s.dock.v)), c = new THREE.Vector3(Math.cos(mid) * R * .68, Math.sin(mid) * R * .68, 0);
+      q.quaternion.copy(m.quaternion).slerp(new THREE.Quaternion().setFromEuler(new THREE.Euler(-.32, 0, TAU / 4 - mid)), k);
+      const sc = mix(p.s.v, s.ds, k) * Math.max(.001, s.size.v); q.scale.setScalar(sc);
+      const free = new THREE.Vector3(Math.cos(mid) * s.out.v, Math.sin(mid) * s.out.v, s.lift.v).multiplyScalar(p.s.v).applyQuaternion(m.quaternion).add(m.position);
+      const home = new THREE.Vector3(s.dx - this.w / 2, this.h / 2 - s.dy, 40).sub(c.clone().multiplyScalar(sc).applyQuaternion(q.quaternion));
+      q.position.copy(free.lerp(home, k)); q.position.z += Math.sin(k * Math.PI) * 150;   /* passes in front, never through */
+      q.visible = s.size.v > .01; s.at = this.toScreen(c.multiplyScalar(sc).applyQuaternion(q.quaternion).add(q.position));
+    }
+    this.r.render(this.scene, this.cam);
+  }
+}
+
+
+/* ============================================================ helpers and data ============================================================ */
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const Q = new URLSearchParams(location.search), still = Q.has('still') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+Spring.still = still;
+const ic = (n, c = '') => `<span class="i ${c}" aria-hidden="true">${n}</span>`;
+const NOW = new Date(2026, 11, 30), DAY = 864e5, on = (m, d, y = 2027) => new Date(y, m - 1, d);
+const money = n => '$' + Math.abs(Math.round(n)).toLocaleString('en-US');
+const gap = d => Math.round((d - NOW) / DAY);
+const when = d => { const n = gap(d); return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n < 7 ? d.toLocaleDateString('en-US', { weekday: 'long' }) : d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }); };
+const ICON = { Rent: 'home', Wifi: 'wifi', Phone: 'call', Power: 'bolt', Insurance: 'shield', Car: 'directions_car', Streaming: 'play_circle', Other: 'receipt_long' };
+const SPEND = [['Food', 'restaurant'], ['Coffee', 'local_cafe'], ['Shopping', 'shopping_bag'], ['Transport', 'directions_bus'], ['Other', 'more_horiz']];
+const PAST = [['Food', 24, 1], ['Coffee', 11, 1], ['Transport', 12, 2], ['Food', 27, 3], ['Shopping', 30, 4], ['Food', 12, 4], ['Food', 18, 6]].map(([n, a, d]) => ({ n, a, d }));
+const SAMPLE = () => ({ bal: 2500, payday: on(1, 13), every: 1, bills: [{ n: 'Rent', a: 1200, d: on(1, 1) }, { n: 'Wifi', a: 60, d: on(1, 5) }, { n: 'Phone', a: 45, d: on(1, 8) }], spends: [...PAST], weeks: [212, 174, 196] });
+const STATES = { good: SAMPLE(), low: { ...SAMPLE(), bal: 1480 }, short: { ...SAMPLE(), bal: 1100 }, used: { ...SAMPLE(), bal: 2412, spends: [...PAST, { n: 'Shopping', a: 88, d: 0 }] }, nobills: { ...SAMPLE(), bills: [] } };
+let S = SAMPLE(), screen = '';
+
+/* One answer: what is left for TODAY. Everything else stays behind a tap. */
+function calc() {
+  const due = S.bills.filter(b => b.d < S.payday).sort((a, b) => a.d - b.d), out = due.reduce((t, b) => t + b.a, 0), days = Math.max(1, gap(S.payday)), safe = S.bal - out;
+  const spent = S.spends.reduce((t, s) => t + (s.d ? 0 : s.a), 0), limit = Math.floor((safe + spent) / days), left = Math.floor(limit - spent);
+  let run = S.bal, first = null; for (const b of due) { run -= b.a; if (run < 0) { first = b; break; } }
+  return { due, out, days, safe, spent, limit, left, first, state: safe < 0 ? 'short' : left <= 0 ? 'used' : limit < 15 ? 'low' : 'good' };
+}
+const LOOK = {
+  good:  { shape: [1, 0, 0], color: '#00613f', ink: '#fff',    stage: '#DDF5E6', shade: '#00322052', cap: 'to spend today' },
+  low:   { shape: [0, 1, 0], color: '#ffb938', ink: '#2B1D00', stage: '#FFF1D6', shade: '#6B450045', cap: 'to spend today' },
+  used:  { shape: [1, 0, 0], color: '#8fdcb4', ink: '#00291A', stage: '#E9F6EE', shade: '#00322040', cap: 'left today' },
+  short: { shape: [0, 0, 1], color: '#ff8268', ink: '#330600', stage: '#FFE8E2', shade: '#7A1F0A3D', cap: 'short' },
+};
+const WORDS = {
+  good: () => 'Your bills are covered until payday.', low: () => 'Go easy until payday.', used: () => 'That is all for today.<br>You get more tomorrow.',
+  short: c => `${c.first.n} is due ${gap(c.first.d) < 7 ? 'on ' : ''}${when(c.first.d)} and there is not enough for it.`,
+};
+
+/* ============================================================ the shape: one object, many poses ============================================================ */
+const phone = $('#phone'), stage = new Stage($('#gl')), num = $('#num'); let W, H, TOP, hero, scrollP = 0;
+stage.subs.push(st => {
+  const p = st.p, k = p.s.v / 1.036; /* type was drawn for a 346px shape and scales with it */ /* same camera and same angles as the 3D shape, so the number lies on its surface and leans with it */
+  num.style.setProperty('--cap', Math.max(22, Math.min(14 / Math.max(k, .01), 32)) + 'px');   /* never under 14px on small phones */
+  num.style.transform = `translate3d(${p.x.v}px,${p.y.v}px,0) rotateX(${-p.rx.v - p.ty.v}rad) rotateY(${p.ry.v + p.tx.v}rad) translateZ(${56 * p.s.v}px) scale(${Math.max(.01, k)})`;
+  $('#shade').style.transform = `translate(${p.x.v}px,${p.y.v + p.s.v * (118 + 62 * Math.cos(p.rx.v))}px) scale(${Math.max(.001, p.s.v)})`; $('#shade').style.opacity = p.s.v > .16 ? 1 - .45 * Math.min(1, st.slices.length ? st.slices[0].dock.v : 0) : 0;
+  $$('.tagi').forEach((t, i) => { const s = st.slices[i]; if (s?.at) t.style.transform = `translate(${s.at[0]}px,${s.at[1]}px) scale(${mix(Math.max(.5, Math.min(1, p.s.v * 1.5)), .9, Math.max(0, Math.min(1, s.dock.v)))})`; });
+});
+/* The title "Until payday" always peeks above the navigation bar, so one number rests on screen, on every phone */
+function measure() {
+  W = phone.clientWidth; H = phone.clientHeight; TOP = parseFloat(getComputedStyle($('.bar')).paddingTop) || 8;
+  const nav = $('#nav').offsetHeight || 72, words = 26 + 72 + 20 + 56 + 28, free = H - nav - 76 - TOP - 52 - words, d = Math.max(200, Math.min(W - 44, 360, free)), extra = Math.max(0, free - d);
+  hero = { d, s: d / 334, x: W / 2, y: TOP + 52 + d / 2 + extra * .4, gap: 26 + extra * .22, tail: 28 + extra * .38 }; stage.resize(W, H); $('#glass').style.perspective = H / 2 / Math.tan(11 * Math.PI / 180) + 'px';
+}
+function dress(state, now) { const l = LOOK[state], [w0, w1, w2] = l.shape; now ? stage.jump({ w0, w1, w2 }) : stage.move({ w0, w1, w2 }, 200, .7); stage.color(l.color, now); num.style.color = l.ink; phone.style.setProperty('--stage', l.stage); phone.style.setProperty('--shade', l.shade); $('meta[name=theme-color]').content = l.stage; }
+const poseHero = () => ({ x: hero.x, y: hero.y, s: hero.s, rx: -.2, ry: .05, close: 1, cut: 0 });
+const poseSmall = (y, d) => ({ x: W / 2, y, s: d / 334, rx: -.24, ry: .06, close: 1, cut: 0 });
+function digits(str) { const el = $('.big', num), c = [...el.children]; el.classList.toggle('s', str.length > 4); el.classList.toggle('xs', str.length > 6);
+  if (c.length !== str.length || c.some((x, i) => /\d/.test(str[i]) !== x.classList.contains('roll'))) el.innerHTML = [...str].map(x => /\d/.test(x) ? `<span class="roll"><b style="--d:${x}">${[...'0123456789'].map(n => `<u>${n}</u>`).join('')}</b></span>` : `<span>${x}</span>`).join('');
+  else c.forEach((x, i) => x.classList.contains('roll') && x.firstChild.style.setProperty('--d', str[i])); }
+function show(value, cap) { digits(money(value)); $('.cap', num).textContent = cap; num.style.opacity = 1; }
+const hideNum = () => num.style.opacity = 0;
+
+/* Material shapes for small icons, same maths as the 3D shape */
+const blob = (n, amp, fill) => { let d = ''; for (let i = 0; i <= 72; i++) { const a = i / 72 * Math.PI * 2, r = 25.5 * (1 + amp * Math.cos(n * a)); d += (i ? 'L' : 'M') + (28 + r * Math.sin(a)).toFixed(1) + ' ' + (28 - r * Math.cos(a)).toFixed(1); } return `<svg viewBox="0 0 56 56" aria-hidden="true"><path d="${d}Z" fill="${fill}"/></svg>`; };
+
+/* ============================================================ Today ============================================================ */
+function today() {
+  const c = calc(), n = S.bills.length ? c.state : c.state === 'good' ? 'nobills' : c.state;
+  $('#day').textContent = NOW.toLocaleDateString('en-US', { weekday: 'long' });
+  $('#hit').style.cssText = `top:${hero.y - hero.d / 2}px;width:${hero.d}px;height:${hero.d}px`;
+  $('#hit').setAttribute('aria-label', c.state === 'short' ? `You are ${money(c.safe)} short. See why.` : `You can spend ${money(Math.max(0, c.left))} today. See why.`);
+  $('#say').style.paddingTop = hero.y + hero.d / 2 + hero.gap + 'px'; $('#road').style.marginTop = hero.tail + 'px'; $('#road').style.minHeight = H - TOP - 64 + 'px';
+  $('#say').innerHTML = `<p class="headline">${n === 'nobills' ? 'Add your bills so this number is right.' : WORDS[c.state](c)}</p>` + (n === 'nobills' ? `<button class="btn" data-do="bill">${ic('add')}Add a bill</button>` : c.state === 'short' ? `<button class="btn plain" data-do="road">See my bills</button>` : `<button class="btn" data-do="spend">${ic('add')}Add spend</button>`);
+  const stops = [...c.due.map((b, i) => ({ t: b.n, s: when(b.d), a: money(b.a), bad: b === c.first, i: ICON[b.n] || 'receipt_long', f: [[4, .1], [6, .062], [9, .042], [8, .05]][i % 4], bg: 'var(--secondary-container)', go: 'edit' })), { t: 'Payday', s: when(S.payday), a: '', i: 'payments', f: [9, .06], bg: 'var(--primary-container)', go: 'pay' }];
+  const h = (stops.length - 1) * 84; let d = 'M10 0'; for (let y = 0; y < h; y += 14) d += ` q${(y / 14) % 2 ? -7 : 7} 7 0 14`;
+  $('#road').innerHTML = `<h2 class="title">Until payday</h2><svg class="wave" height="${h}" aria-hidden="true"><path d="${d}" stroke="var(--surface-high)"/><path id="ink" d="${d}" stroke="var(--primary)"/></svg>` +
+    stops.map((s, i) => `<button class="stop" data-do="${s.go}" data-i="${i}"><span class="blob">${blob(...s.f, s.bad ? '#FFDAD2' : s.bg)}${ic(s.i, 'f')}</span><span class="grow"><span class="label">${s.t}</span><br><span class="quiet" ${s.bad ? 'style="color:var(--error)"' : ''}>${s.s}${s.bad ? ', not enough' : ''}</span></span><span class="amt nums">${s.a}</span></button>`).join('') + `<button class="btn tonal wide" data-do="bill" style="margin-top:18px">${ic('add')}Add a bill</button>`;
+  const ink = $('#ink'), len = ink.getTotalLength(); ink.style.strokeDasharray = len; ink.dataset.len = len;
+  $('#bar').textContent = c.state === 'short' ? `${money(c.safe)} short` : `${money(Math.max(0, c.left))} ${c.spent ? 'left' : 'to spend'} today`;
+  dress(c.state, false); show(c.state === 'short' ? c.safe : Math.max(0, c.left), c.spent && c.state !== 'short' ? 'left today' : LOOK[c.state].cap); scrolled();
+}
+/* Scrolling rolls the shape up into the top bar and draws the line down to payday */
+function scrolled() {
+  if (screen !== 'today') return; const y = $('#today').scrollTop, end = hero.y + hero.d * .35, p = scrollP = Math.max(0, Math.min(1, y / end)), e = p * p * (3 - 2 * p), b = poseHero();
+  if (!$('#sheet').classList.contains('on')) stage.move({ ...b, x: mix(b.x, 40, e), y: mix(b.y, TOP + 32, e), s: mix(b.s, 44 / 334, e), rz: -p * Math.PI * 1.2 }, 900, 1);
+  num.style.opacity = Math.max(0, Math.min(1, 1 - (p - .55) * 5)); $('#day').style.opacity = 1 - p * 3; $('#bar').classList.toggle('on', p > .93); 
+  const r = $('#road').getBoundingClientRect(), f = phone.getBoundingClientRect(), own = $('#say .btn').getBoundingClientRect(), seen = Math.max(0, H * .78 - (r.top - f.top) - 110), ink = $('#ink'); $('#fab').classList.toggle('on', own.bottom - f.top < TOP + 70 && !$('#sheet').classList.contains('on')); ink.style.strokeDashoffset = Math.max(0, ink.dataset.len * (1 - seen / (ink.parentNode.height.baseVal.value || 1)));
+  $$('.stop').forEach(s => s.classList.toggle('in', still || s.getBoundingClientRect().top - f.top < H - 96));
+}
+$('#today').addEventListener('scroll', scrolled, { passive: true });
+/* The shape leans toward the finger */
+$('#hit').addEventListener('pointermove', e => { const r = e.target.getBoundingClientRect(); stage.move({ tx: ((e.clientX - r.left) / r.width - .5) * .5, ty: ((e.clientY - r.top) / r.height - .5) * .5 }, 300, .7); });
+for (const n of ['pointerleave', 'pointerup', 'pointercancel']) $('#hit').addEventListener(n, () => stage.move({ tx: 0, ty: 0 }, 160, .45));
+
+/* ============================================================ Spending and Settings ============================================================ */
+let mode = 0, pick = 5;
+function spending() {
+  const day = d => new Date(+NOW - d * DAY + 36e5 * 2), list = d => S.spends.map((s, i) => ({ ...s, i })).filter(s => s.d === d), total = a => a.reduce((t, s) => t + s.a, 0);
+  const week = [6, 5, 4, 3, 2, 1, 0].map(d => ({ short: day(d).toLocaleDateString('en-US', { weekday: 'short' }), long: d === 0 ? 'Today' : d === 1 ? 'Yesterday' : day(d).toLocaleDateString('en-US', { weekday: 'long' }), a: total(list(d)), rows: list(d) }));
+  const now = week.reduce((t, x) => t + x.a, 0), past = S.weeks || [], month = [...past.map((a, i) => ({ short: `${past.length - i}w ago`, long: past.length - i === 1 ? 'Last week' : `${past.length - i} weeks ago`, a })), { short: 'Now', long: 'This week', a: now }];
+  const top = `<h1 class="headline" style="height:60px;padding:10px 8px 0">Spending</h1>`;
+  if (!now && !past.length) { $('#spending').innerHTML = top + `<p class="quiet" style="padding:8px">What you add shows up here, day by day.</p>`; return; }
+  const A = mode ? month : week, max = Math.max(1, ...A.map(a => a.a)), sel = A[pick = Math.min(pick, A.length - 1)], sum = mode ? A.reduce((t, x) => t + x.a, 0) : now, last = past.at(-1);
+  $('#spending').innerHTML = top + `<div class="group" style="margin:4px 0 24px">${['Week', 'Month'].map((t, i) => `<button class="${i === mode ? 'on' : ''}" data-mode="${i}">${t}</button>`).join('')}</div>
+  <p class="nums" style="font-size:57px;line-height:64px;font-weight:700;letter-spacing:-.045em;padding:0 8px">${money(sum)}</p>${mode || last === undefined ? `<p class="quiet" style="padding:0 8px">${mode ? 'In four weeks' : 'This week'}</p>` : `<p class="quiet" style="padding:0 8px">${now < last * .9 ? 'Less than last week' : now > last * 1.1 ? 'More than last week' : 'About the same as last week'}</p>`}
+  <div class="chart" style="--n:${A.length}">${A.map((a, i) => `<button class="${i === pick ? 'on' : ''}" data-pick="${i}" aria-label="${a.long}, ${money(a.a)}"><i style="--h:${a.a ? Math.max(8, a.a / max * 160) : 3}"></i><span class="small">${a.short}</span></button>`).join('')}</div>
+  <div style="display:flex;justify-content:space-between;padding:22px 8px 12px" class="title"><span>${sel.long}</span><span class="nums">${money(sel.a)}</span></div>
+  ${mode ? '' : sel.rows.length ? `<div class="list">${sel.rows.map(s => `<button class="row" data-spend="${s.i}">${ic((SPEND.find(x => x[0] === s.n) || SPEND[4])[1])}<span class="grow label">${s.n}</span><span class="nums">${money(s.a)}</span></button>`).join('')}</div>` : `<p class="quiet" style="padding:0 8px">Nothing spent.</p>`}`;
+}
+$('#spending').addEventListener('click', e => { const b = e.target.closest('[data-mode],[data-pick],[data-spend]'); if (!b) return; if (b.dataset.spend) return editSpend(+b.dataset.spend); if (b.dataset.mode) { mode = +b.dataset.mode; pick = mode ? 3 : 6; } else pick = +b.dataset.pick; spending(); });
+const EVERY = ['then every week', 'then every 2 weeks', 'then every month'];
+function settings() {
+  const r = (id, i, t, s, end = '') => `<button class="row" data-set="${id}">${ic(i)}<span class="grow"><span class="label">${t}</span>${s ? `<br><span class="quiet small">${s}</span>` : ''}</span>${end}</button>`, go = ic('chevron_right', 'quiet');
+  $('#settings').innerHTML = `<h1 class="headline" style="height:72px;padding:10px 8px 0">Settings</h1>
+  <p class="sec">Your money</p><div class="list">${r('bal', 'account_balance_wallet', 'In your account', money(S.bal), go)}${r('pay', 'payments', 'Payday', when(S.payday) + ', ' + EVERY[S.every], go)}</div>
+  <p class="sec">Reminders</p><div class="list">${r('bell', 'notifications', 'Tell me before I run low', '', '<span class="switch on"><i></i></span>')}</div>
+  <p class="sec">Help</p><div class="list">${r('how', 'lightbulb', 'How Headroom works', '', go)}</div>
+  <p class="sec">Your data</p><div class="list">${r('save', 'download', 'Save a backup')}${r('load', 'upload', 'Restore a backup')}${r('wipe', 'delete', 'Delete everything')}</div><p class="quiet small" style="padding:0 16px">Your numbers stay on this phone. There is no account and nothing is uploaded.</p>`;
+}
+$('#settings').onclick = e => { const k = e.target.closest('[data-set]')?.dataset.set; if (!k) return;
+  if (k === 'bal') askBalance(); if (k === 'pay') askPayday(); if (k === 'bell') $('.switch').classList.toggle('on'); if (k === 'how') { replay = true; go('intro'); } if (k === 'save' || k === 'load') snack('Backup is not part of this preview');
+  if (k === 'wipe') { bring(); open(`<h2 class="head-s" style="padding:4px 8px 4px">Delete everything?</h2><p class="quiet" style="padding:0 8px 20px">Your money, bills and spending are removed from this phone. You cannot undo this.</p><button class="btn wide" id="ok" style="background:var(--error)">Delete everything</button><button class="btn text wide" id="no">Keep it</button>`); $('#no').onclick = shut; $('#ok').onclick = () => { shut(); replay = false; go('intro'); }; } };
+
+/* ============================================================ keypad and sheets ============================================================ */
+function keypad(el, change, start = 0) { let v = start ? String(start) : '', fresh = !!start;
+  el.innerHTML = [...'123456789.0<'].map(k => `<button class="key ${k === '<' ? 'alt' : ''}" data-k="${k}" aria-label="${k === '<' ? 'Delete' : k}">${k === '<' ? ic('backspace') : k}</button>`).join('');
+  el.onclick = e => { const k = e.target.closest('[data-k]')?.dataset.k; if (!k) return; if (fresh && k !== '<') v = ''; fresh = false; if (k === '<') v = v.slice(0, -1); else if (k === '.') { if (!v.includes('.')) v = (v || '0') + '.'; } else if (v.replace('.', '').length < 6 && !(v.split('.')[1]?.length === 2)) v = v === '0' ? k : v + k; navigator.vibrate?.(4); change(v ? +v : 0, v); };
+  if (start) change(start, v);
+}
+const sumText = v => { const [a, b] = (v || '0').split('.'); return '$' + (+a).toLocaleString('en-US') + (b === undefined ? '' : '.' + b); };
+const sheet = $('#sheet');
+function open(html) { sheet.innerHTML = '<div class="grab"></div>' + html; sheet.classList.add('on'); phone.classList.add('asking'); $('#scrim').classList.add('on'); $('#fab').classList.remove('on'); $('#bar').classList.remove('on'); seat(); }
+function seat(f = 1) { const room = H - sheet.offsetHeight, d = Math.max(64, Math.min(224, room - TOP - 40)); stage.move({ ...poseSmall(TOP + (room - TOP) / 2 - 2, d * f), rz: stage.p.rz.t }, 190, .78); }
+function shut() { sheet.classList.remove('on'); phone.classList.remove('asking'); $('#scrim').classList.remove('on'); $('#tags').innerHTML = ''; refresh(); if (screen === 'today' && stage.slices.length) heal(); if (screen === 'spending' || screen === 'settings') { hideNum(); stage.move({ s: .01 }, 300, 1); } if (screen === 'spending') $('#fab').classList.add('on'); }
+function refresh() { screen === 'today' ? today() : screen === 'spending' ? spending() : screen === 'settings' ? settings() : screen === 'q3' ? q(3) : 0; }
+$('#scrim').onclick = shut;
+/* on Spending and Settings the shape is away. Call it back before a sheet opens */
+function bring() { if (screen === 'spending' || screen === 'settings') { stage.setSlices([]); stage.jump({ x: W / 2, y: 60, rz: 0 }); dress(calc().state, true); } }
+/* every change can be undone */
+function act(msg, fn) { const old = { ...S, bills: [...S.bills], spends: [...S.spends] }; fn(); navigator.vibrate?.(10); shut(); snack(msg, () => { S = old; refresh(); }); }
+/* the shape answers while you type: it always shows what today would be */
+function preview(trial, f) { const old = S; S = { ...S, ...trial }; const c = calc(); S = old; const short = c.state === 'short'; show(short ? c.safe : Math.max(0, c.left), short ? 'short' : 'left today'); dress(c.state); seat(f ?? 1); }
+/* one sheet for every amount: spend, bill, balance */
+function askAmount({ title, start, ok, chips = '', extra = '', live, done }) {
+  let val = 0; open(`${title ? `<h2 class="head-s" style="text-align:center">${title}</h2>` : ''}<p class="sum zero" id="sum">$0</p>${chips}<div class="keys" id="keys"></div><button class="btn wide" id="ok" disabled>${ok}</button>${extra}`);
+  keypad($('#keys'), (n, v) => { val = n; $('#sum').textContent = sumText(v); $('#sum').classList.toggle('zero', !v); $('#ok').disabled = !n; live?.(n); }, start); if (!live) seat(); else if (!start) live(0); $('#ok').onclick = () => done(val);
+}
+const daysHTML = () => `<div class="cal">${Array.from({ length: 31 }, (_, i) => `<button data-d="${i + 1}">${i + 1}</button>`).join('')}</div>`, dueOn = d => d >= 30 ? on(12, d, 2026) : on(1, d);
+function askDay(name, done) { open(`<h2 class="head-s" style="text-align:center">Which day is ${name} due?</h2>${daysHTML()}`); $('.cal', sheet).onclick = e => { const d = +e.target.dataset.d; if (d) done(dueOn(d)); }; }
+const say = n => n === 'Other' ? 'this bill' : n.toLowerCase();
+
+function addSpend() {
+  let name = 'Food'; const c = calc(); bring();
+  askAmount({ ok: 'Add spend', chips: `<div class="chips">${SPEND.map((s, i) => `<button class="chip ${i ? '' : 'on'}" data-n="${s[0]}">${ic(s[1])}${s[0]}</button>`).join('')}</div>`,
+    live: n => { const left = Math.floor(c.limit - c.spent - n); show(Math.max(0, left), 'left today'); dress(left <= 0 ? 'used' : c.state); if (n) stage.move({ rz: stage.p.rz.t - .12 }, 260, .6); seat(mix(.8, 1, Math.max(0, Math.min(1, left / Math.max(1, c.limit))))); },
+    done: v => { if (screen === 'today') { $('#today').scrollTop = 0; stage.p.s.d = -2.2; stage.move({ rz: stage.p.rz.t - Math.PI * 2 / 9 }, 120, .6); } pick = 6; mode = 0; act(`${name} added`, () => { S.spends = [...S.spends, { n: name, a: v, d: 0 }]; S.bal -= v; }); } });
+  $('.chips', sheet).onclick = e => { const b = e.target.closest('.chip'); if (!b) return; name = b.dataset.n; $$('.chip', sheet).forEach(x => x.classList.toggle('on', x === b)); };
+}
+function editSpend(i) { const s = S.spends[i], swap = a => S.spends.map((x, k) => k === i ? { ...x, a } : x); bring();
+  askAmount({ title: s.n, start: s.a, ok: 'Save', extra: `<button class="btn text wide" id="del">Delete</button>`, live: n => preview({ bal: S.bal + s.a - n, spends: swap(n) }), done: v => act(`${s.n} changed`, () => { S.bal += s.a - v; S.spends = swap(v); }) });
+  $('#del').onclick = () => act(`${s.n} deleted`, () => { S.bal += s.a; S.spends = S.spends.filter((_, k) => k !== i); }); }
+function askBalance() { bring(); askAmount({ title: 'How much is in your account?', start: S.bal, ok: 'Save', live: n => preview({ bal: n }), done: v => act('Balance changed', () => { S.bal = v; }) }); }
+function askPayday() { bring(); let day = S.payday, every = S.every;
+  open(`<h2 class="head-s" style="text-align:center">When is your next payday?</h2>${calHTML(day)}${everyHTML(every)}<button class="btn wide" id="ok" style="margin-top:16px">Save</button>`); preview({}); wireCal(sheet, d => { day = d; preview({ payday: d }); }, e => { every = e; });
+  $('#ok').onclick = () => act('Payday changed', () => { S.payday = day; S.every = every; }); }
+let tt; function snack(m, undo) { const s = $('#snack'); s.innerHTML = `<span>${m}</span>${undo ? '<button>Undo</button>' : ''}`; if (undo) $('button', s).onclick = () => { undo(); hush(); }; s.classList.add('on'); phone.classList.add('snacking'); clearTimeout(tt); tt = setTimeout(hush, 4000); }
+function hush() { $('#snack').classList.remove('on'); phone.classList.remove('snacking'); }
+
+/* Tap the shape: it opens, bills slide out, and three plain lines explain the number */
+const TONES = ['#A6F2C6', '#7BD9A9', '#D3F7E1', '#8FE0B6'];
+/* at most 3 slices. Bills under 8% are drawn as one slice, so the picture stays true and nothing turns into a sliver */
+const parts = () => { const c = calc(), t = Math.max(S.bal, c.out, 1), big = [...c.due].sort((a, b) => b.a - a.a), own = big.filter(b => b.a / t >= .08).slice(0, 2), rest = big.filter(b => !own.includes(b)), sum = rest.reduce((n, b) => n + b.a, 0);
+  const L = own.map(b => ({ share: b.a / t, icon: ICON[b.n] || 'receipt_long' })); if (sum) L.push({ share: Math.max(.1, sum / t), icon: rest.length === 1 ? ICON[rest[0].n] || 'receipt_long' : 'receipt_long' }); const k = Math.min(1, .78 / (L.reduce((n, x) => n + x.share, 0) || 1)); return L.map((x, i) => ({ ...x, share: x.share * k, color: TONES[i] })); };
+function split(out = 34, lift = 16) { const L = parts(); stage.setSlices(L); $('#tags').innerHTML = L.map(x => `<div class="tagi">${ic(x.icon, 'f')}</div>`).join(''); stage.jump({ close: 0 }); stage.move({ cut: 1 }, 240, 1); stage.slices.forEach((s, i) => setTimeout(() => { s.out.to(out); s.lift.to(lift); $$('.tagi')[i]?.classList.add('on'); stage.wake(); }, still ? 0 : i * 80)); }
+function heal(now) { $('#tags').innerHTML = ''; if (now) { stage.setSlices([]); stage.jump({ close: 1, cut: 0 }); return; } stage.slices.forEach(s => { s.out.to(0, 200, .9); s.lift.to(0, 200, .9); s.size.to(1); }); stage.move({ cut: 0 }, 160, 1); setTimeout(() => { if (!sheet.classList.contains('on') && screen === 'today') { stage.setSlices([]); stage.jump({ close: 1, cut: 0 }); } }, still ? 0 : 420); }
+function why() {
+  const c = calc(), short = c.state === 'short', line = (i, t, v) => `<div class="row" style="background:var(--surface-low)">${ic(i)}<span class="grow">${t}</span><span class="label nums">${v}</span></div>`;
+  open(`<h2 class="head-s" style="padding:4px 8px 16px">${short ? `Why you are ${money(c.safe)} short` : `Where ${money(Math.max(0, c.left))} comes from`}</h2><div class="list" style="margin-bottom:14px">${line('account_balance_wallet', 'In your account', money(S.bal))}${line('receipt_long', 'Kept for bills', money(c.out))}${c.spent && !short ? line('shopping_bag', 'Spent today', money(c.spent)) : ''}${short ? '' : line('calendar_month', 'Days until payday', c.days)}</div><p class="quiet" style="padding:0 8px 16px">${short ? 'Your bills before payday add up to more than you have.' : 'What is left after bills is shared evenly across the days until payday.'}</p><button class="btn wide" id="ok">Got it</button><button class="btn text wide" id="fix">Change my balance</button>`);
+  hideNum(); split(); stage.move({ rx: -.62, ry: 0, rz: 0 }, 150, .8); $('#ok').onclick = shut; $('#fix').onclick = () => { heal(true); askBalance(); };
+}
+function addBill(name) {
+  if (stage.slices.length) heal(true);
+  const pickName = () => { open(`<h2 class="head-s" style="text-align:center">Which bill is it?</h2><div class="tiles" style="margin-bottom:8px">${Object.keys(ICON).map(k => `<button class="tile" style="background:var(--surface-container)" data-b="${k}">${ic(ICON[k])}${k}</button>`).join('')}</div>`); $('.tiles', sheet).onclick = e => { const b = e.target.closest('[data-b]'); if (b) amount(b.dataset.b); }; };
+  const amount = n => askAmount({ title: `How much is ${say(n)}?`, start: S.bills.find(b => b.n === n)?.a, ok: 'Next', done: a => askDay(say(n), d => { const add = () => { S.bills = S.bills.filter(b => b.n !== n || n === 'Other').concat({ n, a, d }); }; if (screen === 'q3') { add(); navigator.vibrate?.(8); shut(); } else act(`${n} added`, add); }) });
+  if (screen === 'q3') hideNum(); name ? amount(name) : pickName();
+}
+function editBill(i) { const b = calc().due[i], set = x => S.bills.map(y => y === b ? { ...b, ...x } : y);
+  askAmount({ title: b.n, start: b.a, ok: 'Save', extra: `<div class="duo"><button class="btn text" id="day2">Change day</button><button class="btn text" id="del">Delete</button></div>`, live: n => preview({ bills: set({ a: n }) }), done: a => act(`${b.n} changed`, () => { S.bills = set({ a }); }) });
+  $('#day2').onclick = () => askDay(say(b.n), d => act(`${b.n} changed`, () => { S.bills = set({ d }); })); $('#del').onclick = () => act(`${b.n} deleted`, () => { S.bills = S.bills.filter(y => y !== b); }); }
+
+/* ============================================================ intro: explains the app with one object and no numbers ============================================================ */
+const LINES = ['This is your money.', 'Some of it is already for bills.', 'Headroom keeps that part aside.', 'The rest is yours to spend.'];
+$('#lines').innerHTML = LINES.map(l => `<p>${l.split(' ').map((w, i) => `<span style="--k:${i}">${w}</span>`).join('')}</p>`).join('');
+let beatNow = -1, clocks = [], replay = false;
+function beat(n) {
+  beatNow = n; $$('#lines p').forEach((p, i) => p.classList.toggle('on', i === n)); const mid = H * .5, big = Math.min(W * .86, H * .4) / 334, tags = $$('.tagi');
+  if (n === 0) { dress('good', true); stage.setSlices([]); stage.jump({ x: W / 2, y: mid + 160, s: .04, rx: -1.3, ry: .1, rz: -2.4, cut: 0, close: 1 }); stage.move({ y: mid, s: big, rx: -.86 }, 70, .72); stage.move({ rz: .5 }, 5, 1.1); }
+  if (n === 1) { stage.setSlices([{ share: .16, color: TONES[0] }, { share: .105, color: TONES[1] }, { share: .105, color: TONES[2] }]); stage.jump({ close: 0 }); stage.move({ cut: 1 }, 220, 1); stage.move({ rx: -.72, x: W / 2 - W * .03, s: big * .84 }, 60, .9); stage.move({ rz: .7 }, 14, 1); stage.slices.forEach((s, i) => setTimeout(() => { if (beatNow > 2) return; s.out.to(42, 130, .62); s.lift.to(46, 130, .62); stage.wake(); tags[i]?.classList.add('on'); }, still ? 0 : 160 + i * 130)); }
+  if (n === 2) { stage.move({ x: W / 2, y: mid - H * .05, s: big * .84, rx: -.52 }, 60, .84); stage.move({ rz: -2.3 }, 14, 1); stage.slices.forEach((s, i) => setTimeout(() => { if (beatNow > 2) return; s.dx = W / 2 + (i - 1) * Math.min(112, W * .28); s.dy = H * .795; s.ds = .62; s.dock.to(1, 70, .84); stage.wake(); setTimeout(() => beatNow === 2 && tags[i]?.classList.add('name'), still ? 0 : 480); }, still ? 0 : i * 110)); }
+  if (n === 3) { tags.forEach(t => t.classList.remove('on', 'name')); stage.slices.forEach((s, i) => setTimeout(() => { s.size.to(0, 220, 1); stage.wake(); }, still ? 0 : i * 60)); stage.move({ x: hero.x, y: Math.max(TOP + 236 + hero.d / 2, H * .52), s: hero.s, rx: -.2, ry: .05 }, 60, .78); stage.move({ close: 1, cut: 0 }, 34, 1); stage.move({ rz: 0 }, 16, .95); clocks.push(setTimeout(() => { stage.setSlices([]); $('#tags').innerHTML = ''; stage.jump({ close: 1, cut: 0 }); }, still ? 0 : 1500)); $('#intro').classList.add('end');
+    /* the payoff: the one number rolls up from zero */
+    const c = calc(); digits('$' + '0'.repeat(money(c.left).length - 1)); $('.cap', num).textContent = 'to spend today'; clocks.push(setTimeout(() => show(c.left, 'to spend today'), still ? 0 : 620)); }
+}
+function intro() { clocks.forEach(clearTimeout); clocks = []; $('#intro').classList.remove('end'); if (!replay) S = SAMPLE(); $('#start').textContent = replay ? 'Done' : 'Get started'; $('#sample').hidden = replay; $('#tags').innerHTML = [['home', 'Rent'], ['wifi', 'Wifi'], ['call', 'Phone']].map(([i, t]) => `<div class="tagi">${ic(i, 'f')}<em>${t}</em></div>`).join(''); hideNum();
+  if (still) { for (let i = 0; i <= (Q.has('beat') ? +Q.get('beat') : 3); i++) beat(i); return; } play(0); }
+/* each line stays until it has been read. A tap moves on */
+function play(n) { clocks.forEach(clearTimeout); clocks = []; if (n < 3) clocks.push(setTimeout(() => play(n + 1), [2100, 2500, 2500][n])); beat(n); }
+$('#intro').onclick = e => { if (!e.target.closest('button') && beatNow < 3) play(beatNow + 1); };
+$('#skip').onclick = () => play(3);
+
+/* ============================================================ setup: three questions ============================================================ */
+const wavy = n => { const w = 240, a = x => { let d = 'M2 7'; for (let i = 0; i < x / 12; i++) d += ` q3 ${i % 2 ? 7 : -7} 6 0 t6 0`; return d; }; let d = 'M2 7'; for (let x = 0, i = 0; x < w * n / 3 - 8; x += 10, i++) d += ` q5 ${i % 2 ? 8 : -8} 10 0`; return `<svg viewBox="0 0 ${w} 14" preserveAspectRatio="none" aria-hidden="true"><path d="M${w * n / 3 + 6} 7H${w - 2}" stroke="var(--secondary-container)" stroke-width="4" stroke-linecap="round"/><path d="${d}" fill="none" stroke="var(--primary)" stroke-width="4" stroke-linecap="round"/></svg>`; };
+const calHTML = pick => `<div class="cal">${[...'SMTWTFS'].map(x => `<small>${x}</small>`).join('')}${Array.from({ length: 35 }, (_, i) => { const x = new Date(2026, 11, 27 + i), k = gap(x); return `<button data-t="${i}" ${k < 1 ? 'disabled' : ''} class="${k === 0 ? 'now' : ''} ${pick && gap(pick) === k ? 'on' : ''}" aria-label="${x.toDateString()}">${x.getDate() === 1 ? '<span class="small">Jan 1</span>' : x.getDate()}</button>`; }).join('')}</div>`;
+const everyHTML = v => `<div class="group">${['Weekly', '2 weeks', 'Monthly'].map((t, i) => `<button data-e="${i}" class="${i === v ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+function wireCal(el, day, every) { $('.cal', el).onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; $$('.cal button', el).forEach(x => x.classList.toggle('on', x === b)); day(new Date(2026, 11, 27 + +b.dataset.t)); }; $('.group', el).onclick = e => { const b = e.target.closest('[data-e]'); if (!b) return; $$('.group button', el).forEach(x => x.classList.toggle('on', x === b)); every(+b.dataset.e); }; }
+function q(n) {
+  const el = $('#setup'), small = H < 720, y = TOP + (small ? 96 : 130), d = small ? 84 : 150; screen = 'q' + n; hideNum();
+  const head = `<div class="prog"><button class="btn text hot" style="padding:0 12px" id="back" aria-label="Back">${ic('arrow_back')}</button>${wavy(n)}</div>`;
+  if (n === 1) { el.innerHTML = head + `<div class="ask"><h1 class="head-s">How much is in your account?</h1><p class="sum zero" id="sum" style="margin-top:8px">$0</p></div><div class="foot"><div class="keys hot" id="keys" style="margin:0 0 6px"></div><button class="btn wide hot" id="next" disabled>Next</button></div>`; stage.setSlices([]); dress('good'); stage.move({ ...poseSmall(y, d * .55), rz: 0 }, 110, .8);
+    keypad($('#keys'), (v, t) => { S.bal = v; $('#sum').textContent = sumText(t); $('#sum').classList.toggle('zero', !t); $('#next').disabled = !v; stage.move({ s: d / 334 * Math.min(1, .55 + .12 * t.replace('.', '').length), rz: stage.p.rz.t + .18 }, 260, .55); }); }
+  if (n === 2) { el.innerHTML = head + `<div class="ask"><h1 class="head-s">When is your next payday?</h1><div class="hot">${calHTML()}${everyHTML(S.every)}</div></div><div class="foot"><button class="btn wide hot" id="next" disabled>Next</button></div>`; $('#tags').innerHTML = ''; stage.setSlices([]); stage.jump({ close: 1, cut: 0 }); stage.move({ ...poseSmall(y, d), rz: Math.PI }, 110, .8);
+    wireCal(el, day => { S.payday = day; $('#next').disabled = false; stage.move({ rz: stage.p.rz.t + .7 }, 120, .6); }, e => { S.every = e; }); }
+  if (n === 3) { el.innerHTML = head + `<div class="ask"><h1 class="head-s">Which bills do you pay?</h1><div class="tiles hot">${Object.keys(ICON).map(k => { const b = S.bills.find(x => x.n === k); return `<button class="tile ${b ? 'on' : ''}" data-b="${k}">${ic(ICON[k], b ? 'f' : '')}${k}${b ? ic('check', 'ok') : ''}</button>`; }).join('')}</div></div><div class="foot"><button class="btn wide hot" id="next">${S.bills.length ? 'Done' : 'I have no bills'}</button></div>`; stage.move({ ...poseSmall(y, d), rx: -.62, close: S.bills.length ? 0 : 1, cut: S.bills.length ? 1 : 0, rz: 0 }, 110, .8); if (S.bills.length) split(40, 24); else { $('#tags').innerHTML = ''; stage.setSlices([]); }
+    $('.tiles', el).onclick = e => { const b = e.target.closest('[data-b]'); if (b) addBill(b.dataset.b); }; }
+  $('#back').onclick = () => n === 1 ? go('intro') : go('q' + (n - 1)); $('#next').onclick = () => go(n === 3 ? 'today' : 'q' + (n + 1));
+}
+
+/* ============================================================ moving between screens ============================================================ */
+function go(s) {
+  const from = screen; screen = s; clocks.forEach(clearTimeout); const tabs = ['today', 'spending', 'settings'].includes(s);
+  $$('.scr').forEach(x => x.classList.toggle('on', x.id === s)); $('#intro').classList.toggle('on', s === 'intro'); $('#setup').classList.toggle('on', /^q/.test(s)); $('#nav').classList.toggle('on', tabs); $$('.tab').forEach(t => t.classList.toggle('on', t.dataset.go === s)); $('#bar').classList.remove('on'); $('#fab').classList.toggle('on', s === 'spending');
+  if (s !== 'intro' && s !== 'q3') $('#tags').innerHTML = '';
+  if (s === 'today') { $('#today').scrollTop = 0; if (from === 'spending' || from === 'settings') stage.jump({ x: hero.x, y: hero.y, rx: -.2, ry: .05 }); if (stage.slices.length) { stage.slices.forEach(x => { x.out.to(0); x.lift.to(0); x.size.to(0, 200, 1); }); stage.move({ close: 1, cut: 0 }, 60, 1); setTimeout(() => { if (screen === 'today' && !sheet.classList.contains('on')) { stage.setSlices([]); stage.jump({ close: 1, cut: 0 }); } }, 900); } today(); }
+  else if (s === 'intro') intro(); else if (/^q/.test(s)) q(+s[1]); else { hideNum(); stage.move({ s: .01 }, 300, 1); s === 'spending' ? spending() : settings(); }
+}
+$('#nav').innerHTML = [['today', 'home', 'Today'], ['spending', 'bar_chart', 'Spending'], ['settings', 'settings', 'Settings']].map(([g, i, t]) => `<button class="tab" data-go="${g}"><span class="pill">${ic(i)}</span>${t}</button>`).join('');
+$('#nav').onclick = e => { const b = e.target.closest('[data-go]'); if (b && b.dataset.go !== screen) go(b.dataset.go); };
+$('#start').onclick = () => { if (replay) { replay = false; return go('settings'); } S = { bal: 0, payday: on(1, 13), every: 1, bills: [], spends: [] }; pick = 6; go('q1'); }; $('#sample').onclick = () => { S = SAMPLE(); pick = 5; go('today'); };
+$('#fab').onclick = addSpend; $('#hit').onclick = why;
+$('#today').addEventListener('click', e => { const d = e.target.closest('[data-do]')?.dataset.do; if (d === 'spend') addSpend(); if (d === 'bill') addBill(); if (d === 'edit') editBill(+e.target.closest('[data-i]').dataset.i); if (d === 'pay') askPayday(); if (d === 'road') $('#today').scrollTo({ top: $('#road').offsetTop - TOP - 64, behavior: still ? 'auto' : 'smooth' }); });
+/* on a laptop: type digits, Enter to go on, Escape to close */
+addEventListener('keydown', e => { const up = sheet.classList.contains('on'), box = up ? sheet : /^q/.test(screen) ? $('#setup') : null; if (!box) return; if (e.key === 'Escape' && up) return shut();
+  const k = e.key === 'Backspace' ? '<' : /^[0-9.]$/.test(e.key) ? e.key : ''; if (k) return $(`[data-k="${k}"]`, box)?.click(); if (e.key === 'Enter' && document.activeElement?.tagName !== 'BUTTON') { const b = $('#ok,#next', box); if (b && !b.disabled) { e.preventDefault(); b.click(); } } });
+addEventListener('resize', () => { measure(); if (screen === 'today') today(); else if (/^q/.test(screen)) q(+screen[1]); });
+measure(); dress('good', true); stage.jump({ x: hero.x, y: hero.y });
+/* review links: ?go=today&state=low  ?go=q2  ?go=today&open=spend  add &still to skip motion */
+if (Q.get('state')) S = STATES[Q.get('state')]; if (Q.get('go') === 'q1' || Q.get('go') === 'q2') S = { ...SAMPLE(), bills: [] };
+document.fonts.ready.then(() => { go(Q.get('go') || 'intro'); if (Q.get('open') === 'spend') addSpend(); if (Q.get('open') === 'why') why(); if (Q.get('open') === 'bill') addBill('Rent'); if (Q.get('scroll')) setTimeout(() => $('#today').scrollTop = +Q.get('scroll'), 60); window.ready = 1; });
+window.stage = stage;
+</script>
+</body>
+</html>

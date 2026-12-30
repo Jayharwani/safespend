@@ -1,353 +1,327 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { addDays, format } from "date-fns";
-import { AnimatePresence } from "framer-motion";
-import type { AppData, Bill, EntryType, TabId, UpcomingBill } from "./types";
-import { defaultData } from "./lib/storage";
-import { initData, persist, clearData, exportData, parseImport } from "./lib/db";
-import { projectBudget, setCurrency } from "./lib/finance";
-import { isUntouchedSample, sampleData } from "./lib/sample";
-import { getHeadsUp } from "./lib/headsup";
-import { notifyState, requestNotify, sendHeadsUp, sendWelcome, type NotifyState } from "./lib/notify";
-import Stack, { isLow, type PlateTap, type Pose } from "./components/Stack";
-import IntroSlots, { INTRO } from "./components/IntroSlots";
-import SetupFlow, { type SetupDraft, type SetupStep } from "./components/SetupFlow";
-import HomeSlots from "./components/HomeSlots";
-import ExplainSlots from "./components/ExplainSlots";
-import Screen from "./components/Screen";
-import PlanScreen from "./components/PlanScreen";
-import MenuScreen from "./components/MenuScreen";
-import InsightsScreen from "./components/InsightsScreen";
-import TabBar from "./components/TabBar";
-import ConfirmSheet from "./components/ConfirmSheet";
-import EntrySheet from "./components/EntrySheet";
-import EditSheet, { type EditTarget } from "./components/EditSheet";
-import Toast, { type ToastMessage } from "./components/Toast";
+import { cents, calc } from "./logic/today";
+import { paydayHasCome, settleBills } from "./logic/changes";
+import { toDay } from "./logic/dates";
+import { setCurrency } from "./logic/money";
+import { comingReminders, reminderFor } from "./logic/reminders";
+import { sampleData } from "./logic/sample";
+import { amount, caption, names } from "./logic/words";
+import { Intro } from "./screens/Intro";
+import { Settings } from "./screens/Settings";
+import { Setup, type Step } from "./screens/Setup";
+import { Spending } from "./screens/Spending";
+import { Today } from "./screens/Today";
+import { shape } from "./shape/shape";
+import { ShapeLayer } from "./shape/ShapeLayer";
+import { AddBill, EditBill } from "./sheets/BillSheets";
+import type { SheetName, SheetProps } from "./sheets/kinds";
+import { ChangeBalance, ChangePayday, ChooseCurrency, ChooseWeekStart, DeleteEverything, PayCameIn, Why } from "./sheets/MoneySheets";
+import { AddSpend, EditSpend } from "./sheets/SpendSheets";
+import { readBackup, saveBackup } from "./store/backup";
+import { claimReminder, emptyData, load, save, saveReminders, wipe } from "./store/db";
+import { askToNotify, howToAllow, notify, notifyState, remindInBackground } from "./store/notify";
+import { useToday } from "./store/useToday";
+import type { AppData } from "./types";
+import { Button } from "./ui/Basics";
+import { NavBar, type Tab } from "./ui/NavBar";
+import { Sheet } from "./ui/Sheet";
+import { Snackbar, type Snack } from "./ui/Snackbar";
+import { useBack } from "./ui/useBack";
 
-/** The stack in one of its poses, or a screen that slides over it. */
-type View = Pose | "plan" | "menu" | "patterns";
-const POSES: View[] = ["intro", "s1", "s2", "s3", "home", "explain"];
-const TAB: Partial<Record<View, TabId>> = { home: "home", plan: "plan", menu: "menu", patterns: "menu" };
-
-const emptyDraft = (): SetupDraft => ({
-  balance: "",
-  payAmount: "",
-  nextPayday: format(addDays(new Date(), 14), "yyyy-MM-dd"),
-  payFrequency: "fortnightly",
-  bills: [],
-});
-
-const asData = (draft: SetupDraft): AppData => ({
-  ...defaultData,
-  ...draft,
-  balance: Number(draft.balance) || 0,
-  payAmount: Number(draft.payAmount) || 0,
-});
-
-/** Lets the sheet slide away first, so you see the number roll. */
-const SHEET_AWAY = 300;
-const THEN_TOAST = 820;
-const buzz = () => navigator.vibrate?.(8);
+type Screen = "intro" | "q1" | "q2" | "q3" | Tab;
+const isTab = (s: Screen | null): s is Tab => s === "today" || s === "spending" || s === "settings";
 
 export default function App() {
-  const [data, setData] = useState<AppData>(defaultData);
-  const [screen, setScreen] = useState<View | null>(null); // null until the saved numbers are in
-  const [beat, setBeat] = useState(0);
-  const [draft, setDraft] = useState<SetupDraft>(emptyDraft);
-  const [adding, setAdding] = useState<EntryType | null>(null);
-  const [editTarget, setEditTarget] = useState<EditTarget | null>(null);
-  const [toast, setToast] = useState<ToastMessage | null>(null);
-  const [alerts, setAlerts] = useState<NotifyState>(() => notifyState());
-  const [confirmReset, setConfirmReset] = useState(false);
-
+  const today = useToday();
+  const [data, setData] = useState<AppData>(emptyData);
+  const [screen, setScreen] = useState<Screen | null>(null); // null until the saved numbers are in
+  const [sheet, setSheet] = useState<SheetName | null>(null);
+  const [snack, setSnack] = useState<Snack | null>(null);
+  const [again, setAgain] = useState(false);
+  const [fab, setFab] = useState(false);
+  const [toTop, setToTop] = useState(0);
+  const [step, setStep] = useState<Step>(1);
+  const [permission, setPermission] = useState(notifyState);
+  const [refused, setRefused] = useState(false);
   const phone = useRef<HTMLDivElement>(null);
-  const scene = useRef<HTMLDivElement>(null);
-  const [{ width, height }, setSize] = useState(() => ({ width: window.innerWidth, height: window.innerHeight }));
-  const [sentenceEnd, setSentenceEnd] = useState(140);
+  const [size, setSize] = useState("");
+
+  setCurrency(data.currency); // before anything below writes money
+  const answer = useMemo(() => calc(data, today), [data, today]);
+  const example = useMemo(() => sampleData(today), [today]);
+  const payWaiting = paydayHasCome(data, today);
+
+  // ---- the saved record ----
+  const now = useRef(data);
+  const commit = useCallback((next: AppData) => {
+    now.current = next;
+    setCurrency(next.currency);
+    setData(next);
+    void save(next);
+  }, []);
+
+  // ---- moving between screens ----
+  const at = useRef<Screen | null>(null);
+  const go = useCallback((next: Screen) => {
+    if (isTab(next) && next !== "today") shape.away();
+    if (next === "today") shape.arrive(at.current);
+    if (next.startsWith("q")) setStep(Number(next[1]) as Step);
+    at.current = next;
+    setScreen(next);
+    setFab(next === "spending");
+  }, []);
+
+  useEffect(() => {
+    let left = false;
+    void load().then((saved) => {
+      if (left) return;
+      now.current = saved;
+      setCurrency(saved.currency);
+      setData(saved);
+      go(saved.setupComplete ? "today" : saved.setupStep ? `q${saved.setupStep}` : "intro");
+    });
+    return () => {
+      left = true;
+    };
+  }, [go]);
+
+  // The size of the phone, or of the frame around it on a laptop.
   useLayoutEffect(() => {
-    const el = phone.current;
-    if (!el) return;
-    const read = () => setSize({ width: el.clientWidth, height: el.clientHeight });
-    read();
+    const el = phone.current!;
+    const read = () => {
+      shape.measure();
+      setSize(`${el.clientWidth}x${el.clientHeight}`);
+    };
     const watch = new ResizeObserver(read);
     watch.observe(el);
     return () => watch.disconnect();
   }, []);
 
-  // ---- which numbers the stack is showing ----
-  const step = (screen === "s1" ? 1 : screen === "s2" ? 2 : screen === "s3" ? 3 : null) as SetupStep | null;
-  const source = useMemo(() => (screen === "intro" ? INTRO : step ? asData(draft) : data), [screen, step, draft, data]);
-  const stacked = useMemo(() => projectBudget(source), [source]);
-  const projection = useMemo(() => projectBudget(data), [data]);
-
-  // The stack never unmounts. Behind Plan and Menu it simply waits as Home.
-  const pose: Pose = screen && POSES.includes(screen) ? (screen as Pose) : "home";
-
-  // ---- start ----
-  useEffect(() => {
-    let alive = true;
-    initData().then((loaded) => {
-      if (!alive) return;
-      setCurrency(loaded.currency); // before first render so money formats correctly
-      setData(loaded);
-      setScreen(loaded.setupComplete ? "home" : "intro");
-    });
-    return () => {
-      alive = false;
-    };
+  // ---- sheets ----
+  const openNow = useRef<SheetName | null>(null);
+  const open = useCallback((next: SheetName) => {
+    const first = !openNow.current;
+    openNow.current = next;
+    if (first && isTab(at.current)) {
+      const a = calc(now.current, today);
+      if (at.current !== "today") shape.bring(a.state);
+      shape.show(amount(a), caption(a)); // it may have scrolled into the top bar
+    }
+    setSheet(next);
+  }, [today]);
+  const close = useCallback(() => {
+    openNow.current = null;
+    setSheet(null);
+    setFab(at.current === "spending");
+    if (at.current === "spending" || at.current === "settings") shape.away();
   }, []);
 
-  // The intro: your balance, then the bills, then what's really yours.
+  /** Every change can be undone, by putting back exactly what was there. */
+  const act = useCallback((text: string, next: AppData) => {
+    if (!openNow.current) return; // the sheet is on its way out, so this is a second tap
+    const before = now.current;
+    commit(next);
+    navigator.vibrate?.(10);
+    close();
+    setSnack({ text, undo: () => commit(before) });
+  }, [commit, close]);
+
+  // ---- days that pass ----
   useEffect(() => {
-    if (screen !== "intro") return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setBeat(2);
-      return;
+    if (!screen || !data.setupComplete || data.settledOn >= toDay(today)) return;
+    const { data: next, paid } = settleBills(data, today);
+    commit(next);
+    if (!paid.length) return;
+    const total = paid.reduce((t, b) => t + cents(b.amount), 0);
+    setSnack({
+      text: `${names(paid)} paid`,
+      // Not the whole record: the day has still passed.
+      undo: () => commit({ ...now.current, balance: (cents(now.current.balance) + total) / 100 }),
+    });
+  }, [screen, data, today, commit]);
+
+  // On payday the app asks what came in, once per visit. After that, tap Payday.
+  const asked = useRef<Date | null>(null);
+  useEffect(() => {
+    if (!payWaiting || screen !== "today" || sheet || snack || asked.current === today) return;
+    const t = setTimeout(() => {
+      asked.current = today;
+      open({ kind: "pay" });
+    }, 700);
+    return () => clearTimeout(t);
+  }, [payWaiting, screen, sheet, snack, today, open]);
+
+  // ---- reminders ----
+  const reminders = data.reminders && permission === "granted";
+  useEffect(() => {
+    if (!screen) return;
+    void saveReminders(reminders ? comingReminders(data, today) : []);
+    const r = reminders && reminderFor(data, today);
+    if (r) void claimReminder(r.day).then((mine) => mine && notify(r.title, r.body, "headroom-day"));
+  }, [screen, data, today, reminders]);
+
+  const toggleReminders = async () => {
+    if (reminders) {
+      commit({ ...now.current, reminders: false });
+      return void remindInBackground(false);
     }
-    setBeat(0);
-    const timers = [setTimeout(() => setBeat(1), 1700), setTimeout(() => setBeat(2), 3500)];
-    return () => timers.forEach(clearTimeout);
-  }, [screen]);
-
-  useEffect(() => {
-    scene.current?.scrollTo(0, 0);
-  }, [pose]);
-
-  const updateData = useCallback((patch: Partial<AppData>) => {
-    setData((prev) => {
-      const next = { ...prev, ...patch };
-      persist(next);
-      return next;
-    });
-  }, []);
-
-  const replaceData = (next: AppData) => {
-    setCurrency(next.currency);
-    setData(next);
-    persist(next);
-    setToast(null);
-    setScreen("home");
-  };
-
-  /** Puts back exactly what was there, not a sum worked out in reverse. */
-  const undoTo = (before: AppData) => () => {
-    buzz();
-    setCurrency(before.currency);
-    setData((now) => {
-      const back = { ...before, lastNotified: now.lastNotified };
-      persist(back);
-      return back;
-    });
-  };
-
-  /** Saves at once. What you see is: sheet away, number rolls, then the toast. */
-  const save = (patch: Partial<AppData>, text: string, to?: View) => {
-    const before = data;
-    persist({ ...before, ...patch });
-    buzz();
-    setToast(null);
-    setTimeout(() => {
-      updateData(patch);
-      if (to) setScreen(to);
-    }, SHEET_AWAY);
-    setTimeout(() => setToast({ text, undo: undoTo(before) }), THEN_TOAST);
-  };
-
-  // At most one alert a day, sent when you open the app.
-  useEffect(() => {
-    if (!data.setupComplete || data.sample || alerts !== "granted") return;
-    const today = format(new Date(), "yyyy-MM-dd");
-    const headsUp = getHeadsUp(projection, data.balance);
-    if (!headsUp || data.lastNotified === today) return;
-    sendHeadsUp(headsUp.message, headsUp.tag);
-    updateData({ lastNotified: today });
-  }, [data, projection, alerts, updateData]);
-
-  // ---- setup ----
-  const handleSample = () => {
-    setBeat(2);
-    replaceData(sampleData());
-  };
-
-  const handleFinish = (bills: Bill[]) => {
-    replaceData({
-      ...asData({ ...draft, bills }),
-      setupComplete: true,
-      welcomeSeen: true,
-      onboardingComplete: true,
-      signedUp: true,
-      permissionsSeen: true,
-      allSetSeen: true,
-    });
-  };
-
-  const handleReset = () => {
-    setConfirmReset(false);
-    setToast(null);
-    clearData().then(() => {
-      setCurrency(defaultData.currency);
-      setData({ ...defaultData });
-      setDraft(emptyDraft());
-      setScreen("intro");
-    });
-  };
-
-  // ---- opening the right sheet ----
-  const editBill = ({ id, oneOff }: UpcomingBill) => {
-    const entry = oneOff && data.oneOffs.find((e) => e.id === id);
-    const bill = !oneOff && data.bills.find((b) => b.id === id);
-    if (entry) setEditTarget({ kind: "oneOff", entry });
-    if (bill) setEditTarget({ kind: "bill", bill });
-  };
-
-  const handlePlateTap = (tap: PlateTap) => {
-    if (tap.kind === "safe") setScreen("explain");
-    else if (tap.kind === "more") setScreen("plan");
-    else if (tap.kind === "account") setEditTarget({ kind: "balance" });
-    else editBill(tap.bill);
-  };
-
-  // ---- menu ----
-  const handleExport = () => {
-    exportData(data);
-    setToast({ text: "Backup saved" });
-  };
-
-  const handleImport = (text: string) => {
-    try {
-      const restored = parseImport(text);
-      replaceData({ ...restored, setupComplete: true });
-      setToast({ text: "Backup restored", undo: undoTo(data) });
-    } catch {
-      setToast({ text: "That file is not a Headroom backup" });
-    }
-  };
-
-  const handleAlerts = async () => {
-    const state = await requestNotify();
-    setAlerts(state);
+    const state = await askToNotify();
+    setPermission(state);
+    setRefused(state !== "granted");
     if (state !== "granted") return;
-    setToast({ text: "Alerts are on" });
-    sendWelcome();
+    commit({ ...now.current, reminders: true });
+    void remindInBackground(true);
+    void notify("Reminders are on", "Headroom will tell you before you run low.", "headroom-on");
   };
 
-  /** Settings change on the spot, so an older Undo would take them back too. */
-  const changeSetting = (patch: Partial<AppData>) => {
-    if (patch.currency) setCurrency(patch.currency); // so this very render formats with it
-    setToast(null);
-    updateData(patch);
+  // ---- starting, and starting over ----
+  const startSetup = () => {
+    const { currency, weekStart } = now.current;
+    commit({ ...emptyData(today), currency, weekStart, setupStep: 1 });
+    go("q1");
+  };
+  const finishSetup = () => {
+    commit({ ...now.current, setupComplete: true, setupStep: 0, settledOn: toDay(today) });
+    go("today");
+  };
+  const deleteAll = () => {
+    openNow.current = null;
+    setSheet(null);
+    setSnack(null);
+    void wipe();
+    void remindInBackground(false);
+    now.current = emptyData(today);
+    setData(now.current);
+    setAgain(false);
+    go("intro");
+  };
+  const restore = (text: string) => {
+    try {
+      const next = readBackup(text);
+      const before = now.current;
+      commit(next);
+      setSnack({ text: "Backup restored", undo: () => commit(before) });
+    } catch {
+      setSnack({ text: "That file is not a Headroom backup" });
+    }
   };
 
-  const clearToast = useCallback(() => setToast(null), []);
+  // ---- the phone's back button ----
+  const canGoBack = !!sheet || screen === "spending" || screen === "settings" || screen === "q2" || screen === "q3" || (screen === "intro" && again);
+  useBack(canGoBack, () => {
+    if (openNow.current) close();
+    else if (screen === "q2") go("q1");
+    else if (screen === "q3") go("q2");
+    else if (screen === "intro") go("settings");
+    else go("today");
+  });
+
+  const props: SheetProps = { data, today, answer, act, open, close };
+  const inSetup = screen === "q3";
+  const covered = !!sheet;
+  const endSnack = useCallback(() => setSnack(null), []);
+  const introAnswer = again && (answer.state === "good" || answer.state === "low") ? answer : calc(example, today);
 
   return (
-    <div className="phone" ref={phone}>
-      <main style={{ display: "contents" }}>
-        <div className="scene" ref={scene} inert={screen !== pose}>
-          <div className="light" />
-          <IntroSlots
-            on={screen === "intro"}
-            beat={beat}
-            onStart={() => {
-              setDraft(emptyDraft());
-              setScreen("s1");
-            }}
-            onSample={handleSample}
-          />
-          <SetupFlow
-            step={step}
-            draft={draft}
-            setDraft={(patch) => setDraft((d) => ({ ...d, ...patch }))}
-            nextPayday={stacked.nextPayday}
-            low={isLow(height)}
-            onStep={(n) => setScreen(n === 0 ? "intro" : (`s${n}` as View))}
-            onFinish={handleFinish}
-          />
-          {screen && (
-            <>
-              <HomeSlots
-                on={screen === "home"}
-                data={data}
-                projection={projection}
-                onAddBill={() => setAdding("bill")}
-                onPlan={() => setScreen("plan")}
-              />
-              <ExplainSlots
-                on={screen === "explain"}
-                balance={data.balance}
-                projection={projection}
-                onDone={() => setScreen("home")}
-                onSentence={setSentenceEnd}
-              />
-              <Stack
-                balance={source.balance}
-                projection={stacked}
-                pose={pose}
-                beat={beat}
-                width={width}
-                height={height}
-                sentenceEnd={sentenceEnd}
-                onTap={handlePlateTap}
-              />
-            </>
-          )}
-        </div>
-
-        <Screen on={screen === "plan"}>
-          <PlanScreen
-            data={data}
-            projection={projection}
-            onBalance={() => setEditTarget({ kind: "balance" })}
-            onPaycheck={() => setEditTarget({ kind: "paycheck" })}
-            onBill={editBill}
-            onAddBill={() => setAdding("bill")}
-          />
-        </Screen>
-        <Screen on={screen === "menu"}>
-          <MenuScreen
-            data={data}
-            alerts={alerts}
-            onOpenPatterns={() => setScreen("patterns")}
-            onClearSample={() => (isUntouchedSample(data) ? handleReset() : setConfirmReset(true))}
-            onAlerts={handleAlerts}
-            onExport={handleExport}
-            onImport={handleImport}
-            onReset={() => setConfirmReset(true)}
-            onCurrency={(currency) => changeSetting({ currency })}
-            onWeekStart={(weekStart) => changeSetting({ weekStart })}
-          />
-        </Screen>
-        <Screen on={screen === "patterns"}>
-          <InsightsScreen
-            data={data}
-            projection={projection}
-            onBack={() => setScreen("menu")}
-            onAddSpend={() => setAdding("spend")}
-          />
-        </Screen>
-      </main>
-
-      <TabBar
-        active={(screen && TAB[screen]) || "home"}
-        visible={!!screen && !!TAB[screen]}
-        onChange={setScreen}
-        onAdd={() => setAdding("spend")}
+    <div className={`phone ${covered ? "asking" : ""} ${snack ? "snacking" : ""}`} ref={phone}>
+      <Today
+        on={screen === "today"}
+        covered={covered}
+        answer={answer}
+        hasBills={data.bills.length > 0 || answer.due.length > 0}
+        payWaiting={payWaiting}
+        today={today}
+        size={size}
+        toTop={toTop}
+        open={open}
+        onFab={setFab}
       />
-
-      <AnimatePresence>{toast && <Toast key={toast.text} {...toast} onDone={clearToast} />}</AnimatePresence>
-      <EntrySheet
-        type={adding}
+      <Spending on={screen === "spending"} covered={covered} data={data} today={today} open={open} />
+      <Settings
+        on={screen === "settings"}
+        covered={covered}
+        data={{ ...data, reminders }}
+        answer={answer}
+        today={today}
+        payWaiting={payWaiting}
+        remindersNote={refused || permission === "denied" ? howToAllow(permission) : ""}
+        open={open}
+        onReminders={toggleReminders}
+        onHow={() => {
+          setAgain(true);
+          go("intro");
+        }}
+        onOwnMoney={startSetup}
+        onSave={() => {
+          saveBackup(data);
+          setSnack({ text: "Backup saved" });
+        }}
+        onRestore={restore}
+      />
+      <NavBar on={isTab(screen)} tab={screen} inert={covered} onTab={go} />
+      <Button className={`fab ${fab && !covered ? "on" : ""}`} icon="add" inert={!fab || covered} onClick={() => open({ kind: "spend" })}>
+        Add spend
+      </Button>
+      <Snackbar snack={snack} onDone={endSnack} />
+      <ShapeLayer />
+      <Intro
+        on={screen === "intro"}
+        again={again}
+        number={amount(introAnswer)}
+        onStart={again ? () => go("settings") : startSetup}
+        onSample={() => {
+          commit(example);
+          go("today");
+        }}
+      />
+      <Setup
+        step={step}
+        on={!!screen?.startsWith("q")}
+        covered={covered}
         data={data}
-        onType={setAdding}
-        onClose={() => setAdding(null)}
-        onSave={(patch, text) => save(patch, text, "home")}
+        today={today}
+        size={size}
+        save={commit}
+        open={open}
+        onStep={(n) => (n ? go(`q${n}`) : go("intro"))}
+        onDone={finishSetup}
       />
-      <EditSheet target={editTarget} data={data} onClose={() => setEditTarget(null)} onSave={save} />
-      <ConfirmSheet
-        open={confirmReset}
-        onClose={() => setConfirmReset(false)}
-        onConfirm={handleReset}
-        onExport={handleExport}
-      />
+      <Sheet name={sheet && JSON.stringify(sheet)} onClose={close}>
+        {sheet?.kind === "spend" && (
+          <AddSpend
+            {...props}
+            onSaved={() => {
+              if (screen !== "today") return;
+              setToTop((n) => n + 1);
+              shape.notch();
+            }}
+          />
+        )}
+        {sheet?.kind === "editSpend" && <EditSpend {...props} id={sheet.id} />}
+        {sheet?.kind === "why" && <Why {...props} />}
+        {sheet?.kind === "balance" && <ChangeBalance {...props} />}
+        {sheet?.kind === "payday" && <ChangePayday {...props} />}
+        {sheet?.kind === "pay" && <PayCameIn {...props} />}
+        {sheet?.kind === "bill" && (
+          <AddBill
+            {...props}
+            name={sheet.name}
+            save={
+              inSetup
+                ? (next) => {
+                    commit(next);
+                    navigator.vibrate?.(8);
+                    close();
+                  }
+                : undefined
+            }
+          />
+        )}
+        {sheet?.kind === "editBill" && <EditBill {...props} bill={sheet.bill} />}
+        {sheet?.kind === "currency" && <ChooseCurrency {...props} />}
+        {sheet?.kind === "week" && <ChooseWeekStart {...props} />}
+        {sheet?.kind === "wipe" && <DeleteEverything {...props} onDelete={deleteAll} />}
+      </Sheet>
     </div>
   );
 }

@@ -1,12 +1,10 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig({
   plugins: [
     react(),
-    tailwindcss(),
     VitePWA({
       registerType: "autoUpdate",
       injectRegister: "script-defer",
@@ -20,14 +18,14 @@ export default defineConfig({
       manifest: {
         name: "Headroom",
         short_name: "Headroom",
-        description: "Know what you can safely spend before payday.",
+        description: "One number: what you can spend today.",
         id: "/",
         start_url: "/",
         scope: "/",
         display: "standalone",
         orientation: "portrait",
-        background_color: "#EEF6F1",
-        theme_color: "#EEF6F1",
+        background_color: "#DDF5E6",
+        theme_color: "#DDF5E6",
         categories: ["finance", "productivity"],
         icons: [
           { src: "pwa-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
