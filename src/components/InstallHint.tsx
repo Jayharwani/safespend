@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
+import { DownloadSimpleIcon, XIcon } from "@phosphor-icons/react";
 import { isStandalone } from "../lib/notify";
-import { Icon } from "../lib/icons";
 
 interface BIPEvent extends Event {
   prompt: () => Promise<void>;
@@ -57,21 +57,21 @@ export default function InstallHint() {
   };
 
   return (
-    <div className="notice" style={{ marginTop: 20 }}>
-      <Icon name="apk_install" size={24} style={{ color: "var(--blue)" }} />
-      <div>
-        <p style={{ fontWeight: 650 }}>Keep Headroom on your home screen</p>
-        <p style={{ color: "var(--ink-soft)" }}>
+    <div className="notice">
+      <DownloadSimpleIcon />
+      <div className="grow">
+        <p style={{ fontWeight: 600 }}>Keep Headroom on your home screen</p>
+        <p className="muted small">
           {ios ? "Tap Share, then Add to Home Screen." : "Opens full screen and works offline."}
         </p>
         {!ios && (
-          <button type="button" onClick={install} className="link" style={{ marginBottom: -10 }}>
+          <button type="button" onClick={install} className="link">
             Install
           </button>
         )}
       </div>
-      <button type="button" onClick={dismiss} aria-label="Dismiss" className="close">
-        <Icon name="close" size={20} />
+      <button type="button" onClick={dismiss} aria-label="Dismiss" className="ibtn">
+        <XIcon size={20} />
       </button>
     </div>
   );

@@ -1,25 +1,26 @@
 import { useId, type ReactNode } from "react";
-import { format, parseISO } from "date-fns";
+import { format, isToday, parseISO } from "date-fns";
+import { CalendarBlankIcon } from "@phosphor-icons/react";
 import { currencySymbol } from "../lib/finance";
-import { Icon } from "../lib/icons";
 import type { PayFrequency } from "../types";
 
-export const FREQUENCIES: { value: PayFrequency; label: string }[] = [
-  { value: "weekly", label: "Weekly" },
-  { value: "fortnightly", label: "Every 2 weeks" },
-  { value: "monthly", label: "Monthly" },
+export const FREQUENCIES: { value: PayFrequency; label: string; short: string }[] = [
+  { value: "weekly", label: "Every week", short: "Weekly" },
+  { value: "fortnightly", label: "Every 2 weeks", short: "2 weeks" },
+  { value: "monthly", label: "Every month", short: "Monthly" },
 ];
+export const FREQUENCY_OPTIONS = FREQUENCIES.map((f) => ({ value: f.value, label: f.short }));
 
 export function Field({ label, hint, children }: { label: string; hint?: string; children: (id: string) => ReactNode }) {
   const id = useId();
   return (
-    <div className="field">
-      <label className="field-label" htmlFor={id}>
+    <div>
+      <label className="label" htmlFor={id}>
         {label}
       </label>
       {children(id)}
       {hint && (
-        <p className="note" style={{ marginTop: 8 }}>
+        <p className="muted small" style={{ margin: "6px 2px 0" }}>
           {hint}
         </p>
       )}
@@ -27,7 +28,7 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
   );
 }
 
-interface MoneyProps {
+interface InputProps {
   value: string;
   onChange: (v: string) => void;
   id?: string;
@@ -37,10 +38,12 @@ interface MoneyProps {
 }
 
 /** Large money entry, set in the same type as the number on Home. */
-export function BigMoneyInput({ value, onChange, id, label, placeholder = "0", autoFocus }: MoneyProps) {
-  const size = Math.min(64, 330 / (Math.max(value.length, 3) * 0.66 + 0.7));
+export function BigMoneyInput({ value, onChange, id, label, placeholder = "0", autoFocus }: InputProps) {
+  // Shrinks once the amount would no longer fit the line.
+  const ems = Math.max(value.length, 3) * 0.62 + 0.7;
+  const fontSize = `min(64px, calc((min(100vw, 430px) - 48px) / ${ems}))`;
   return (
-    <div className="amount" style={{ fontSize: size, minHeight: 72, alignItems: "center" }}>
+    <div className="money num" style={{ fontSize, alignItems: "center" }}>
       <span aria-hidden="true">{currencySymbol()}</span>
       <input
         id={id}
@@ -58,12 +61,10 @@ export function BigMoneyInput({ value, onChange, id, label, placeholder = "0", a
   );
 }
 
-export function MoneyInput({ value, onChange, id, label, placeholder = "0", autoFocus }: MoneyProps) {
+export function MoneyInput({ value, onChange, id, label, placeholder = "0" }: InputProps) {
   return (
-    <div className="input num">
-      <span aria-hidden="true" style={{ marginRight: 4 }}>
-        {currencySymbol()}
-      </span>
+    <div className="box num">
+      <span aria-hidden="true">{currencySymbol()}</span>
       <input
         id={id}
         type="number"
@@ -74,17 +75,35 @@ export function MoneyInput({ value, onChange, id, label, placeholder = "0", auto
         placeholder={placeholder}
         value={value}
         onChange={(e) => onChange(e.target.value)}
+      />
+    </div>
+  );
+}
+
+export function TextInput({ value, onChange, id, label, placeholder, autoFocus }: InputProps) {
+  return (
+    <div className="box">
+      <input
+        id={id}
+        type="text"
+        aria-label={label}
+        placeholder={placeholder}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
         autoFocus={autoFocus}
       />
     </div>
   );
 }
 
-export function DateInput({ value, onChange, id }: { value: string; onChange: (v: string) => void; id: string }) {
+/** `short` drops the weekday, for the narrow half of a row. */
+export function DateInput({ value, onChange, id, short }: InputProps & { short?: boolean }) {
+  const date = value ? parseISO(value) : null;
+  const text = !date ? "Pick a date" : isToday(date) ? "Today" : format(date, short ? "MMM d" : "EEE, MMM d");
   return (
-    <div className="input date-field">
-      <span style={{ flex: 1 }}>{value ? format(parseISO(value), "EEEE, MMM d") : "Pick a date"}</span>
-      <Icon name="calendar_month" size={22} />
+    <div className="box box--date">
+      <span>{text}</span>
+      <CalendarBlankIcon />
       <input id={id} type="date" value={value} onChange={(e) => onChange(e.target.value)} />
     </div>
   );
@@ -93,19 +112,20 @@ export function DateInput({ value, onChange, id }: { value: string; onChange: (v
 export const clampDay = (v: string | number) => Math.min(31, Math.max(1, Math.floor(Number(v)) || 1));
 
 /** Day of the month. Free typing; only tidied to 1-31 when you leave it. */
-export function DayInput({ value, onChange, id, label }: { value: string; onChange: (v: string) => void; id?: string; label?: string }) {
+export function DayInput({ value, onChange, id, label }: InputProps) {
   return (
-    <input
-      id={id}
-      type="text"
-      inputMode="numeric"
-      className="input num"
-      aria-label={label}
-      value={value}
-      placeholder="1"
-      onFocus={(e) => e.target.select()}
-      onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, 2))}
-      onBlur={() => onChange(String(clampDay(value)))}
-    />
+    <div className="box num">
+      <input
+        id={id}
+        type="text"
+        inputMode="numeric"
+        aria-label={label}
+        value={value}
+        placeholder="1"
+        onFocus={(e) => e.target.select()}
+        onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, 2))}
+        onBlur={() => onChange(String(clampDay(value)))}
+      />
+    </div>
   );
 }

@@ -1,15 +1,10 @@
-import { useMemo } from "react";
 import { format } from "date-fns";
+import { PlusIcon } from "@phosphor-icons/react";
 import type { AppData, Bill, BudgetProjection } from "../types";
 import { formatMoney } from "../lib/finance";
-import { billIcon } from "../lib/billIcon";
-import { Icon } from "../lib/icons";
-import { WEATHER, columnsFor } from "../stage/layout";
-import { useStageScene, useStageView } from "../stage/hooks";
 import type { EditTarget } from "./EditSheet";
 import { FREQUENCIES } from "./Fields";
-import Row, { CoinIcon } from "./Row";
-import TopBar from "./TopBar";
+import Row, { DateTile } from "./Row";
 
 interface PlanScreenProps {
   data: AppData;
@@ -20,36 +15,29 @@ interface PlanScreenProps {
 const ordinal = (day: number) => format(new Date(2024, 0, day), "do");
 
 export default function PlanScreen({ data, projection, onEdit }: PlanScreenProps) {
-  const mark = useStageView("plan");
-  const columns = useMemo(() => columnsFor(projection, data.balance), [projection, data.balance]);
-  useStageScene(columns, WEATHER[projection.status]);
-
   const often = FREQUENCIES.find((f) => f.value === data.payFrequency)?.label ?? "";
   const monthly = data.bills.reduce((s, b) => s + b.amount, 0);
   const newBill = (): Bill => ({ id: "", name: "", amount: 0, dayOfMonth: 1 });
 
   return (
     <>
-      <TopBar label="Plan" from={60} />
-      <header className="sky-part on-sky" style={{ height: 310 }}>
-        <h1 className="title">Plan</h1>
-        <div ref={mark} className="ground-mark" style={{ bottom: 100 }} />
-      </header>
+      <div className="head">
+        <h1>Plan</h1>
+      </div>
 
-      <div className="ground-part ground-part--tabs">
-        <section>
-          <h2 className="section-title">Money in</h2>
+      <ul className="list">
+        <li>
           <Row
-            icon={<CoinIcon gold name="account_balance_wallet" />}
-            title="Balance"
-            sub="In your account now"
+            title="In your account"
             value={formatMoney(data.balance)}
             onClick={() => onEdit({ kind: "balance", balance: data.balance })}
           />
+        </li>
+        <li>
           <Row
-            icon={<CoinIcon gold name="payments" />}
+            lead={<DateTile date={projection.nextPayday} />}
             title="Paycheck"
-            sub={`${often}, next on ${projection.paydayLabel}`}
+            sub={often}
             value={formatMoney(data.payAmount)}
             onClick={() =>
               onEdit({
@@ -60,44 +48,41 @@ export default function PlanScreen({ data, projection, onEdit }: PlanScreenProps
               })
             }
           />
-        </section>
+        </li>
+      </ul>
 
-        <section style={{ marginTop: 32 }}>
-          <h2 className="section-title">Monthly bills</h2>
-          {data.bills.length === 0 ? (
-            <p className="note" style={{ fontSize: 16, margin: "8px 0 16px" }}>
-              Add the regulars, like rent, phone and insurance. Headroom sets that money aside before
-              telling you what's safe.
-            </p>
-          ) : (
-            <>
-              <p className="note">{formatMoney(monthly)} a month in total</p>
-              <ul style={{ marginTop: 6 }}>
-                {data.bills.map((bill) => (
-                  <li key={bill.id}>
-                    <Row
-                      icon={<CoinIcon name={billIcon(bill.name)} />}
-                      title={bill.name || "Unnamed bill"}
-                      sub={`Due on the ${ordinal(bill.dayOfMonth)}`}
-                      value={formatMoney(bill.amount)}
-                      onClick={() => onEdit({ kind: "bill", bill })}
-                    />
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-          <button
-            type="button"
-            className="btn btn--soft"
-            style={{ marginTop: 14 }}
-            onClick={() => onEdit({ kind: "bill", bill: newBill() })}
-          >
-            <Icon name="add" />
-            Add a bill
-          </button>
-        </section>
+      <div className="sect">
+        <h2>Monthly bills</h2>
+        {data.bills.length > 0 && <span className="val num">{formatMoney(monthly)}</span>}
       </div>
+      {data.bills.length === 0 ? (
+        <p className="muted" style={{ margin: "0 8px" }}>
+          Add the regulars, like rent, phone and insurance. Headroom sets that money aside before telling you
+          what's safe.
+        </p>
+      ) : (
+        <ul className="list">
+          {data.bills.map((bill) => (
+            <li key={bill.id}>
+              <Row
+                title={bill.name || "Unnamed bill"}
+                sub={`Due on the ${ordinal(bill.dayOfMonth)}`}
+                value={formatMoney(bill.amount)}
+                onClick={() => onEdit({ kind: "bill", bill })}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+      <button
+        type="button"
+        className="btn btn--soft"
+        style={{ marginTop: 14 }}
+        onClick={() => onEdit({ kind: "bill", bill: newBill() })}
+      >
+        <PlusIcon weight="bold" />
+        Add a bill
+      </button>
     </>
   );
 }

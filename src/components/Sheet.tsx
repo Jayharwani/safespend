@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useId, useRef, type ReactNode } from "react";
 import { AnimatePresence, motion, useDragControls } from "framer-motion";
-import { Icon } from "../lib/icons";
+import { XIcon } from "@phosphor-icons/react";
 import { springSoft } from "../lib/motion";
 
 interface SheetProps {
@@ -96,11 +96,9 @@ function SheetBody({ title, onClose, children }: Omit<SheetProps, "open">) {
         transition={springSoft}
       >
         <div className="sheet-head" style={{ touchAction: "none" }} onPointerDown={(e) => drag.start(e)}>
-          <h2 id={id} className="section-title" style={{ margin: 0, fontSize: 24 }}>
-            {title}
-          </h2>
-          <button type="button" onClick={onClose} className="round-btn" aria-label="Close">
-            <Icon name="close" size={22} />
+          <h2 id={id}>{title}</h2>
+          <button type="button" onClick={onClose} className="ibtn" aria-label="Close">
+            <XIcon />
           </button>
         </div>
         {children}

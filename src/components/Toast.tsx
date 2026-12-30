@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { motion } from "framer-motion";
+import { springSoft } from "../lib/motion";
 
 export default function Toast({ message, onDone }: { message: string; onDone: () => void }) {
   useEffect(() => {
@@ -11,10 +12,10 @@ export default function Toast({ message, onDone }: { message: string; onDone: ()
     <motion.div
       role="status"
       className="toast"
-      initial={{ opacity: 0, y: 24, x: "-50%" }}
-      animate={{ opacity: 1, y: 0, x: "-50%" }}
-      exit={{ opacity: 0, y: 12, x: "-50%" }}
-      transition={{ type: "spring", stiffness: 380, damping: 30 }}
+      initial={{ opacity: 0, y: 30 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: 30 }}
+      transition={springSoft}
     >
       {message}
     </motion.div>

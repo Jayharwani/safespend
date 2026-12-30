@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { format } from "date-fns";
 import type { EntryType } from "../types";
-import { BigMoneyInput, DateInput, Field } from "./Fields";
+import { BigMoneyInput, DateInput, Field, TextInput } from "./Fields";
 import Segmented from "./Segmented";
 import Sheet from "./Sheet";
 
@@ -58,18 +58,12 @@ function EntryForm({
     >
       <Segmented label="What are you adding?" options={TYPES} value={type} onChange={setType} />
       <BigMoneyInput label="Amount" value={amount} onChange={setAmount} autoFocus />
-      <Field label="Name">
-        {(id) => (
-          <input
-            id={id}
-            className="input"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder={copy.example}
-          />
-        )}
-      </Field>
-      <Field label={copy.date}>{(id) => <DateInput id={id} value={date} onChange={setDate} />}</Field>
+      <div className="row2">
+        <Field label="Name">
+          {(id) => <TextInput id={id} value={name} onChange={setName} placeholder={copy.example} />}
+        </Field>
+        <Field label={copy.date}>{(id) => <DateInput id={id} value={date} onChange={setDate} short />}</Field>
+      </div>
       <button type="submit" disabled={!valid} className="btn">
         {copy.action}
       </button>

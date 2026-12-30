@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { Icon } from "../lib/icons";
 
 /** A reassurance, not an alarm: everything works offline. */
 export default function OfflineNotice() {
@@ -17,8 +16,7 @@ export default function OfflineNotice() {
 
   if (!offline) return null;
   return (
-    <p role="status" className="notice" style={{ marginTop: 20, alignItems: "center" }}>
-      <Icon name="cloud_off" size={22} />
+    <p role="status" className="notice" style={{ paddingRight: 16 }}>
       You're offline. Headroom still works, and your data is here.
     </p>
   );

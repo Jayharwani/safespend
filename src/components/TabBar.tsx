@@ -1,11 +1,10 @@
-import { motion } from "framer-motion";
+import { CalendarBlankIcon, HouseIcon, ListIcon, PlusIcon, type Icon } from "@phosphor-icons/react";
 import type { TabId } from "../types";
-import { Icon, type IconName } from "../lib/icons";
 
-const TABS: { id: TabId; label: string; icon: IconName }[] = [
-  { id: "today", label: "Home", icon: "home" },
-  { id: "plan", label: "Plan", icon: "calendar_month" },
-  { id: "menu", label: "Menu", icon: "menu" },
+const TABS: { id: TabId; label: string; icon: Icon }[] = [
+  { id: "today", label: "Home", icon: HouseIcon },
+  { id: "plan", label: "Plan", icon: CalendarBlankIcon },
+  { id: "menu", label: "Menu", icon: ListIcon },
 ];
 
 interface TabBarProps {
@@ -16,30 +15,25 @@ interface TabBarProps {
 
 export default function TabBar({ active, onChange, onAdd }: TabBarProps) {
   return (
-    <nav className="tabbar" aria-label="Main">
-      {TABS.map(({ id, label, icon }) => (
-        <button
-          key={id}
-          type="button"
-          className="tab"
-          aria-current={active === id ? "page" : undefined}
-          onClick={() => onChange(id)}
-        >
-          <span className="pill">
-            {active === id && (
-              <motion.span
-                layoutId="tab-pill"
-                className="pill-bg"
-                transition={{ type: "spring", stiffness: 420, damping: 36 }}
-              />
-            )}
-            <Icon name={icon} filled={active === id} />
-          </span>
-          {label}
-        </button>
-      ))}
-      <button type="button" className="tab-add" onClick={onAdd} aria-label="Add a spend, bill or income">
-        <Icon name="add" size={26} />
+    <nav className="nav" aria-label="Main">
+      {TABS.map(({ id, label, icon: Glyph }) => {
+        const on = active === id;
+        return (
+          <button
+            key={id}
+            type="button"
+            className="tab"
+            aria-current={on ? "page" : undefined}
+            onClick={() => onChange(id)}
+          >
+            {/* A filled list icon is a solid block, so Menu goes bold instead. */}
+            <Glyph weight={!on ? "regular" : id === "menu" ? "bold" : "fill"} />
+            <span>{label}</span>
+          </button>
+        );
+      })}
+      <button type="button" className="btn add" onClick={onAdd} aria-label="Add a spend, bill or income">
+        <PlusIcon weight="bold" />
         Add
       </button>
     </nav>

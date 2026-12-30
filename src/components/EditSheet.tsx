@@ -1,7 +1,6 @@
 import { useState } from "react";
 import type { Bill, PayFrequency } from "../types";
-import { Icon } from "../lib/icons";
-import { BigMoneyInput, clampDay, DateInput, DayInput, Field, FREQUENCIES } from "./Fields";
+import { BigMoneyInput, clampDay, DateInput, DayInput, Field, FREQUENCY_OPTIONS, TextInput } from "./Fields";
 import Segmented from "./Segmented";
 import Sheet from "./Sheet";
 
@@ -72,14 +71,7 @@ function EditForm({
         <>
           <Field label="Name">
             {(id) => (
-              <input
-                id={id}
-                className="input"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Rent"
-                autoFocus={!bill.id}
-              />
+              <TextInput id={id} value={name} onChange={setName} placeholder="Rent" autoFocus={!bill.id} />
             )}
           </Field>
           <Field label="Day of the month it's due" hint="Any day from 1 to 31.">
@@ -91,8 +83,8 @@ function EditForm({
       {pay && (
         <>
           <div>
-            <p className="field-label">How often</p>
-            <Segmented label="How often" options={FREQUENCIES} value={freq} onChange={setFreq} />
+            <p className="label">How often</p>
+            <Segmented label="How often" options={FREQUENCY_OPTIONS} value={freq} onChange={setFreq} />
           </div>
           <Field label="Next payday">{(id) => <DateInput id={id} value={date} onChange={setDate} />}</Field>
         </>
@@ -105,15 +97,14 @@ function EditForm({
         {bill?.id && (
           <button
             type="button"
-            className="btn btn--quiet is-danger"
+            className="btn2 btn2--short"
             style={{ marginTop: 4 }}
             onClick={() => {
               onDeleteBill(bill.id);
               onClose();
             }}
           >
-            <Icon name="delete" size={22} />
-            Delete bill
+            Remove bill
           </button>
         )}
       </div>

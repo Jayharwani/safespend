@@ -1,27 +1,8 @@
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 import pkg from "./package.json";
-
-/**
- * Moves the built stylesheet below the loader. The loader only needs its own
- * inline CSS, so it can appear while everything else is still downloading.
- */
-function loaderFirst(): Plugin {
-  return {
-    name: "loader-first",
-    apply: "build",
-    transformIndexHtml: {
-      order: "post",
-      handler(html) {
-        const sheet = html.match(/[ \t]*<link rel="stylesheet"[^>]*>\n?/)?.[0];
-        if (!sheet) throw new Error("loader-first: no stylesheet found in the built page");
-        return html.replace(sheet, "").replace("</body>", `  ${sheet.trim()}\n  </body>`);
-      },
-    },
-  };
-}
 
 export default defineConfig({
   define: {
@@ -30,7 +11,6 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
-    loaderFirst(),
     VitePWA({
       registerType: "autoUpdate",
       injectRegister: "script-defer",
@@ -49,8 +29,8 @@ export default defineConfig({
         scope: "/",
         display: "standalone",
         orientation: "portrait",
-        background_color: "#0E43A3",
-        theme_color: "#0E43A3",
+        background_color: "#EEF6F1",
+        theme_color: "#EEF6F1",
         categories: ["finance", "productivity"],
         icons: [
           { src: "pwa-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
@@ -60,6 +40,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
+        // Scripts the app's own text never uses. They still load if needed.
+        globIgnores: ["**/google-sans-flex-{canadian-aboriginal,cherokee,extra,math,nushu,symbols,syriac,tifinagh}-*"],
         navigateFallback: "/index.html",
         cleanupOutdatedCaches: true,
         clientsClaim: true,

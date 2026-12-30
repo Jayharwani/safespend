@@ -1,4 +1,4 @@
-import { Icon } from "../lib/icons";
+import { WarningIcon, XIcon } from "@phosphor-icons/react";
 import type { HeadsUp } from "../lib/headsup";
 
 interface HeadsUpBannerProps {
@@ -8,20 +8,20 @@ interface HeadsUpBannerProps {
 }
 
 export default function HeadsUpBanner({ headsUp, onAdjust, onDismiss }: HeadsUpBannerProps) {
-  const tone = headsUp.level === "payday" ? "" : ` notice--${headsUp.level}`;
+  const over = headsUp.level === "over";
   return (
-    <div role="status" className={`notice${tone}`}>
-      <Icon name={headsUp.level === "payday" ? "payments" : "warning"} filled size={22} />
-      <div>
+    <div role="status" className={over ? "notice notice--over" : "notice"}>
+      {over && <WarningIcon />}
+      <div className="grow">
         <p>{headsUp.message}</p>
-        {headsUp.level === "over" && onAdjust && (
-          <button type="button" onClick={onAdjust} className="link" style={{ marginBottom: -10 }}>
+        {over && onAdjust && (
+          <button type="button" onClick={onAdjust} className="link">
             Adjust in Plan
           </button>
         )}
       </div>
-      <button type="button" onClick={onDismiss} aria-label="Dismiss" className="close">
-        <Icon name="close" size={20} />
+      <button type="button" onClick={onDismiss} aria-label="Dismiss" className="ibtn">
+        <XIcon size={20} />
       </button>
     </div>
   );

@@ -1,19 +1,15 @@
 import { useRef, useState } from "react";
-import type { AppData, BudgetProjection, CurrencyCode, WeekStart } from "../types";
+import { BellIcon, ChartBarIcon, DownloadSimpleIcon, TrashIcon, UploadSimpleIcon } from "@phosphor-icons/react";
+import type { AppData, CurrencyCode, WeekStart } from "../types";
 import { type NotifyState, needsInstallForNotify } from "../lib/notify";
 import { CURRENCIES } from "../lib/finance";
-import { Icon } from "../lib/icons";
-import { WEATHER } from "../stage/layout";
-import { useStageScene, useStageView } from "../stage/hooks";
-import Row, { Glyph } from "./Row";
+import Row from "./Row";
 import Segmented from "./Segmented";
-import TopBar from "./TopBar";
 
 const APP_VERSION = typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "1.0.0";
 
 interface MenuScreenProps {
   data: AppData;
-  projection: BudgetProjection;
   onOpenInsights: () => void;
   onReset: () => void;
   onExport: () => void;
@@ -28,16 +24,13 @@ interface MenuScreenProps {
 }
 
 const DEMOS = [
-  { id: "healthy" as const, label: "Healthy cycle", icon: "clear_day" as const },
-  { id: "tight" as const, label: "Tight cycle", icon: "partly_cloudy_day" as const },
-  { id: "danger" as const, label: "Over budget", icon: "rainy" as const },
+  { id: "healthy" as const, label: "Healthy cycle" },
+  { id: "tight" as const, label: "Tight cycle" },
+  { id: "danger" as const, label: "Over budget" },
 ];
 
 export default function MenuScreen(props: MenuScreenProps) {
-  const { data, projection, notifPerm } = props;
-  const mark = useStageView("menu");
-  useStageScene(null, WEATHER[projection.status]);
-
+  const { data, notifPerm } = props;
   const [showDemos, setShowDemos] = useState(false);
   const pressTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -52,10 +45,9 @@ export default function MenuScreen(props: MenuScreenProps) {
 
   return (
     <>
-      <TopBar label="Menu" from={60} />
-      <header
-        className="sky-part on-sky"
-        style={{ height: 330, userSelect: "none" }}
+      <div
+        className="head"
+        style={{ userSelect: "none" }}
         onPointerDown={() => {
           pressTimer.current = setTimeout(() => setShowDemos((v) => !v), 600);
         }}
@@ -63,130 +55,136 @@ export default function MenuScreen(props: MenuScreenProps) {
         onPointerLeave={() => clearTimeout(pressTimer.current)}
         onPointerCancel={() => clearTimeout(pressTimer.current)}
       >
-        <h1 className="title">Menu</h1>
-        <div ref={mark} className="ground-mark" />
-      </header>
+        <h1>Menu</h1>
+      </div>
 
-      <div className="ground-part ground-part--tabs">
-        <Row
-          icon={<Glyph name="bar_chart" />}
-          title="Spending patterns"
-          sub="See where your money has gone"
-          onClick={props.onOpenInsights}
-        />
-
-        {showDemos && (
-          <section style={{ marginTop: 32 }}>
-            <h2 className="section-title">Demo data</h2>
-            <p className="note">Replaces what's in the app now.</p>
-            {DEMOS.map((d) => (
-              <Row key={d.id} icon={<Glyph name={d.icon} />} title={d.label} onClick={() => props.onLoadDemo(d.id)} />
-            ))}
-            <Row icon={<Glyph name="redeem" />} title="Preview payday" onClick={props.onPreviewPayday} />
-          </section>
-        )}
-
-        {(needsInstall || notifPerm !== "unsupported") && (
-          <section style={{ marginTop: 32 }}>
-            <h2 className="section-title">Alerts</h2>
-            {needsInstall ? (
+      <ul className="list">
+        <li>
+          <Row
+            lead={<ChartBarIcon />}
+            title="Spending patterns"
+            sub="See where your money has gone"
+            onClick={props.onOpenInsights}
+          />
+        </li>
+        {needsInstall ? (
+          <li>
+            <Row
+              lead={<BellIcon />}
+              title="Low balance alerts"
+              sub="On iPhone, first tap Share, then Add to Home Screen. Open Headroom from there to turn alerts on."
+            />
+          </li>
+        ) : (
+          notifPerm !== "unsupported" && (
+            <li>
               <Row
-                icon={<Glyph name="notifications" />}
-                title="Low balance alerts"
-                sub="On iPhone, first tap Share, then Add to Home Screen. Open Headroom from there to turn alerts on."
-              />
-            ) : (
-              <Row
-                icon={<Glyph name="notifications" />}
+                lead={<BellIcon />}
                 title="Low balance alerts"
                 sub={
                   alertsOn
-                    ? "Checked whenever you open Headroom"
+                    ? "On. Checked whenever you open Headroom"
                     : notifPerm === "denied"
                       ? "Blocked. Allow them in your browser settings."
-                      : "Turn on to hear about a dip before it happens"
+                      : "Off"
                 }
                 onClick={props.onEnableNotifications}
                 disabled={alertsOn}
-                trailing={alertsOn ? <span style={{ fontWeight: 650, color: "var(--blue)" }}>On</span> : undefined}
               />
-            )}
-            {!needsInstall && alertsOn && (
-              <Row
-                icon={<Glyph name="science" />}
-                title="Send a test alert"
-                sub="Check that it shows on this phone"
-                onClick={props.onTestNotification}
-              />
-            )}
-          </section>
+            </li>
+          )
         )}
-
-        <section style={{ marginTop: 32 }}>
-          <h2 className="section-title">Preferences</h2>
-          <p className="field-label" style={{ marginTop: 14 }}>
-            Currency
-          </p>
-          <Segmented
-            label="Currency"
-            options={CURRENCIES.map((c) => ({ value: c.code, label: c.symbol, name: c.label }))}
-            value={data.currency}
-            onChange={props.onSetCurrency}
-          />
-          <p className="field-label" style={{ marginTop: 20 }}>
-            Week starts on
-          </p>
-          <Segmented
-            label="Week starts on"
-            options={[
-              { value: "monday", label: "Monday" },
-              { value: "sunday", label: "Sunday" },
-            ]}
-            value={data.weekStart}
-            onChange={props.onSetWeekStart}
-          />
-        </section>
-
-        <section style={{ marginTop: 32 }}>
-          <h2 className="section-title">Your data</h2>
-          <p className="note" style={{ marginBottom: 6 }}>
-            It lives only on this device. There's no account and no server, so clearing your browser data or
-            removing the app deletes it. Keep a backup.
-          </p>
+        {!needsInstall && alertsOn && (
+          <li>
+            <Row
+              lead={<BellIcon />}
+              title="Send a test alert"
+              sub="Check that it shows on this phone"
+              onClick={props.onTestNotification}
+            />
+          </li>
+        )}
+        <li>
           <Row
-            icon={<Glyph name="download" />}
-            title="Export a backup"
-            sub="Saves your data as a file"
+            lead={<DownloadSimpleIcon />}
+            title="Save a backup"
+            sub="Downloads a file to this phone"
             onClick={props.onExport}
           />
+        </li>
+        <li>
           <Row
-            icon={<Glyph name="upload" />}
+            lead={<UploadSimpleIcon />}
             title="Restore a backup"
-            sub="Replaces what's here with a saved file"
+            sub="Replaces what is here now"
             onClick={() => fileInput.current?.click()}
           />
+        </li>
+        <li>
           <Row
-            icon={<Glyph name="delete" danger />}
+            lead={<TrashIcon />}
             title="Delete everything"
-            sub="Clears your data and starts setup again"
+            sub="Clears your numbers and starts again"
             danger
             onClick={props.onReset}
           />
-          <input
-            ref={fileInput}
-            type="file"
-            accept="application/json,.json"
-            onChange={onFile}
-            hidden
-            aria-label="Backup file"
-          />
-        </section>
+        </li>
+      </ul>
+      <input
+        ref={fileInput}
+        type="file"
+        accept="application/json,.json"
+        onChange={onFile}
+        hidden
+        aria-label="Backup file"
+      />
 
-        <p className="note" style={{ marginTop: 28, display: "flex", alignItems: "center", gap: 8 }}>
-          <Icon name="shield_lock" size={18} />
-          Headroom {APP_VERSION}
-        </p>
+      {showDemos && (
+        <>
+          <div className="sect">
+            <h2>Demo data</h2>
+          </div>
+          <ul className="list">
+            {DEMOS.map((d) => (
+              <li key={d.id}>
+                <Row title={d.label} sub="Replaces what is here now" onClick={() => props.onLoadDemo(d.id)} />
+              </li>
+            ))}
+            <li>
+              <Row title="Preview payday" onClick={props.onPreviewPayday} />
+            </li>
+          </ul>
+        </>
+      )}
+
+      <div style={{ margin: "22px 6px 0" }}>
+        <p className="label">Currency</p>
+        <Segmented
+          label="Currency"
+          options={CURRENCIES.map((c) => ({ value: c.code, label: c.symbol, name: c.label }))}
+          value={data.currency}
+          onChange={props.onSetCurrency}
+        />
       </div>
+      <div style={{ margin: "16px 6px 0" }}>
+        <p className="label">Week starts on</p>
+        <Segmented
+          label="Week starts on"
+          options={[
+            { value: "monday", label: "Monday" },
+            { value: "sunday", label: "Sunday" },
+          ]}
+          value={data.weekStart}
+          onChange={props.onSetWeekStart}
+        />
+      </div>
+
+      <p className="muted small" style={{ margin: "22px 6px 0" }}>
+        Your numbers stay on this phone. There is no account and nothing is uploaded.
+      </p>
+      <p className="muted small" style={{ margin: "8px 6px 0" }}>
+        Version {APP_VERSION}
+      </p>
     </>
   );
 }

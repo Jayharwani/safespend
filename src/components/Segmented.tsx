@@ -1,5 +1,4 @@
-import { useId } from "react";
-import { motion } from "framer-motion";
+import type { CSSProperties } from "react";
 
 interface SegmentedProps<T extends string> {
   label: string;
@@ -9,9 +8,9 @@ interface SegmentedProps<T extends string> {
 }
 
 export default function Segmented<T extends string>({ label, options, value, onChange }: SegmentedProps<T>) {
-  const id = useId();
+  const at = Math.max(0, options.findIndex((o) => o.value === value));
   return (
-    <div className="segmented" role="group" aria-label={label}>
+    <div className="seg" role="group" aria-label={label} style={{ "--n": options.length, "--k": at } as CSSProperties}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -20,14 +19,7 @@ export default function Segmented<T extends string>({ label, options, value, onC
           aria-label={o.name}
           onClick={() => onChange(o.value)}
         >
-          {value === o.value && (
-            <motion.span
-              layoutId={`${id}-thumb`}
-              className="thumb"
-              transition={{ type: "spring", stiffness: 460, damping: 38 }}
-            />
-          )}
-          <span className="label">{o.label}</span>
+          {o.label}
         </button>
       ))}
     </div>

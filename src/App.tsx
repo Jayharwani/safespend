@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { format, isSameDay, parseISO } from "date-fns";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence } from "framer-motion";
 import type { AppData, Bill, OverlayScreen, PayFrequency, TabId } from "./types";
 import { defaultData, generateId } from "./lib/storage";
 import { initData, persist, clearData, exportData, parseImport } from "./lib/db";
-import { currencySymbol, projectBudget, setCurrency } from "./lib/finance";
+import { projectBudget, setCurrency } from "./lib/finance";
 import type { CurrencyCode, WeekStart } from "./types";
 import { getDemoData } from "./lib/demos";
 import { getHeadsUp } from "./lib/headsup";
@@ -20,12 +20,7 @@ import InstallHint from "./components/InstallHint";
 import OfflineNotice from "./components/OfflineNotice";
 import ConfirmSheet from "./components/ConfirmSheet";
 import TabBar from "./components/TabBar";
-import SplashIntro from "./components/SplashIntro";
-import OnboardingScreen from "./components/OnboardingScreen";
-import SignUpScreen from "./components/SignUpScreen";
-import PermissionsScreen from "./components/PermissionsScreen";
 import SetupFlow from "./components/SetupFlow";
-import AllSetScreen from "./components/AllSetScreen";
 import TodayScreen from "./components/TodayScreen";
 import PlanScreen from "./components/PlanScreen";
 import MenuScreen from "./components/MenuScreen";
@@ -34,13 +29,10 @@ import PaydayScreen from "./components/PaydayScreen";
 import EntrySheet, { type SheetEntry } from "./components/EntrySheet";
 import EditSheet, { type EditTarget } from "./components/EditSheet";
 import Toast from "./components/Toast";
-import SkyCanvas from "./stage/SkyCanvas";
-import { stage } from "./stage/stage";
 
 export default function App() {
   const [data, setData] = useState<AppData>(defaultData);
   const [hydrated, setHydrated] = useState(false);
-  const [introDone, setIntroDone] = useState(false);
   const [tab, setTab] = useState<TabId>("today");
   const [overlay, setOverlay] = useState<OverlayScreen>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -54,17 +46,12 @@ export default function App() {
   const projection = useMemo(() => projectBudget(data), [data]);
   const headsUp = useMemo(() => getHeadsUp(projection, projection.paydayLabel), [projection]);
 
-  // The animated intro plays until it calls onDone (introDone) AND data is
-  // hydrated; the destination screen reveals beneath it via the exit.
-  const splashActive = !introDone || !hydrated;
-
   // Hydrate from IndexedDB (migrating any legacy localStorage on first run).
   useEffect(() => {
     let alive = true;
     initData().then((loaded) => {
       if (alive) {
         setCurrency(loaded.currency); // before first render so money formats correctly
-        stage.setSymbol(currencySymbol());
         setData(loaded);
         setHydrated(true);
       }
@@ -76,32 +63,30 @@ export default function App() {
 
   // Keep the active currency in sync when the preference changes.
   useEffect(() => {
-    if (!hydrated) return;
-    setCurrency(data.currency);
-    stage.setSymbol(currencySymbol());
+    if (hydrated) setCurrency(data.currency);
   }, [data.currency, hydrated]);
 
   useEffect(() => {
-    if (!data.setupComplete || splashActive) return;
+    if (!hydrated || !data.setupComplete) return;
     const today = format(new Date(), "yyyy-MM-dd");
     const isPayday =
       projection.daysUntilPayday === 0 || isSameDay(parseISO(data.nextPayday), new Date());
     if (isPayday && data.lastPaydayCelebrated !== today) {
       setShowPayday(true);
     }
-  }, [data.setupComplete, data.nextPayday, data.lastPaydayCelebrated, projection.daysUntilPayday, splashActive]);
+  }, [data.setupComplete, data.nextPayday, data.lastPaydayCelebrated, projection.daysUntilPayday, hydrated]);
 
   // On-open local notification: fire at most once per day when there's a
   // notify-worthy heads-up (a projected dip, or payday) and permission is on.
   useEffect(() => {
-    if (!hydrated || !data.setupComplete || splashActive) return;
+    if (!hydrated || !data.setupComplete) return;
     if (notifPerm !== "granted" || !headsUp?.notify) return;
     const today = format(new Date(), "yyyy-MM-dd");
     if (data.lastNotified === today) return;
     sendHeadsUp(headsUp.message, headsUp.tag);
     updateData({ lastNotified: today });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hydrated, data.setupComplete, splashActive, notifPerm, headsUp]);
+  }, [hydrated, data.setupComplete, notifPerm, headsUp]);
 
   const updateData = useCallback((patch: Partial<AppData>) => {
     setData((prev) => {
@@ -112,7 +97,15 @@ export default function App() {
   }, []);
 
   const handleSetupComplete = (patch: Partial<AppData>) => {
-    updateData({ ...patch, setupComplete: true, allSetSeen: false });
+    updateData({
+      ...patch,
+      setupComplete: true,
+      welcomeSeen: true,
+      onboardingComplete: true,
+      signedUp: true,
+      permissionsSeen: true,
+      allSetSeen: true,
+    });
   };
 
   const handleEntrySubmit = (entry: SheetEntry) => {
@@ -125,7 +118,6 @@ export default function App() {
         ],
       });
       setToast("Spend logged");
-      stage.hop();
     } else if (entry.type === "bill") {
       updateData({
         oneOffs: [
@@ -177,15 +169,10 @@ export default function App() {
       setData({ ...defaultData });
       setTab("today");
       setOverlay(null);
-      setIntroDone(false); // replay the intro on the way back to setup
     });
   };
 
   const clearToast = useCallback(() => setToast(null), []);
-
-  const handleIntroDone = () => {
-    setIntroDone(true);
-  };
 
   const handleLoadDemo = (scenario: "healthy" | "tight" | "danger") => {
     const demo = getDemoData(scenario);
@@ -237,47 +224,14 @@ export default function App() {
     setToast(ok ? "Test notification sent" : "Couldn't send a notification");
   };
 
-  // Onboarding "Turn on alerts": the friendly pre-ask before the system prompt.
-  const handleOnboardingAllow = async () => {
-    const state = await requestNotify();
-    setNotifPerm(state);
-    updateData({ permissionsSeen: true });
-  };
-
   const renderRoutes = (): { id: string; screen: ReactNode } => {
-    if (!data.onboardingComplete) {
-      const done = () => updateData({ onboardingComplete: true, welcomeSeen: true });
-      return { id: "onboarding", screen: <OnboardingScreen onComplete={done} onSkip={done} /> };
-    }
-    if (!data.signedUp) {
-      return { id: "signup", screen: <SignUpScreen onGuest={() => updateData({ signedUp: true })} /> };
-    }
-    if (!data.permissionsSeen) {
-      return {
-        id: "permissions",
-        screen: (
-          <PermissionsScreen
-            onAllow={handleOnboardingAllow}
-            onSkip={() => updateData({ permissionsSeen: true })}
-          />
-        ),
-      };
-    }
     if (!data.setupComplete) {
       return { id: "setup", screen: <SetupFlow onComplete={handleSetupComplete} /> };
-    }
-    if (!data.allSetSeen) {
-      return {
-        id: "allset",
-        screen: (
-          <AllSetScreen data={data} projection={projection} onContinue={() => updateData({ allSetSeen: true })} />
-        ),
-      };
     }
     if (showPayday) {
       return {
         id: "payday",
-        screen: <PaydayScreen data={data} projection={projection} onDismiss={dismissPayday} />,
+        screen: <PaydayScreen projection={projection} onDismiss={dismissPayday} />,
       };
     }
     if (overlay === "insights") {
@@ -312,7 +266,6 @@ export default function App() {
           {tab === "menu" && (
             <MenuScreen
               data={data}
-              projection={projection}
               onOpenInsights={() => setOverlay("insights")}
               onReset={() => setConfirmReset(true)}
               onExport={handleExport}
@@ -334,22 +287,16 @@ export default function App() {
     };
   };
 
-  const route = splashActive ? null : renderRoutes();
+  // Nothing is drawn until the saved numbers are in, so none is ever wrong.
+  const route = hydrated ? renderRoutes() : null;
   const inTabs = route?.id === tab;
 
   return (
     <>
-      <SkyCanvas />
-
       {route && (
-        <motion.div
-          key={route.id}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.32, ease: "easeOut" }}
-        >
+        <div key={route.id} className="enter">
           {route.screen}
-        </motion.div>
+        </div>
       )}
       {inTabs && <TabBar active={tab} onChange={setTab} onAdd={() => setSheetOpen(true)} />}
 
@@ -370,7 +317,6 @@ export default function App() {
       />
 
       <AnimatePresence>{toast && <Toast key={toast} message={toast} onDone={clearToast} />}</AnimatePresence>
-      <AnimatePresence>{splashActive && <SplashIntro onDone={handleIntroDone} />}</AnimatePresence>
     </>
   );
 }

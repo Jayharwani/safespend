@@ -1,98 +1,54 @@
 @import "tailwindcss";
 
-/* ===========================================================================
-   HEADROOM: open sky.
-   Deep blue overhead, white ground, and money standing on it. Gold is only
-   ever used for money that's yours; silver for money that's owed. Everything
-   else is ink, white and one blue.
-   =========================================================================== */
+/* HEADROOM: "The Stack".
+   Rules and values: design/headroom-stack-redesign.md
+   Target:           design/headroom-reference.html */
 
-@font-face {
-  font-family: "Headroom Text";
-  src: url("./assets/fonts/gsf-text.woff2") format("woff2");
-  font-weight: 400 700;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Headroom Text";
-  src: url("./assets/fonts/gsf-rupee-text.woff2") format("woff2");
-  font-weight: 400 700;
-  font-display: swap;
-  unicode-range: U+20B9;
-}
-@font-face {
-  font-family: "Headroom Display";
-  src: url("./assets/fonts/gsf-display.woff2") format("woff2");
-  font-weight: 500 800;
-  font-stretch: 100% 130%;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Headroom Display";
-  src: url("./assets/fonts/gsf-rupee-display.woff2") format("woff2");
-  font-weight: 500 800;
-  font-stretch: 100% 130%;
-  font-display: swap;
-  unicode-range: U+20B9;
-}
-
+/* ---------- 1. Tokens ---------- */
 :root {
-  /* Sky stops, mirrored in src/stage/MoneyStage.ts (SKIES) */
-  --sky-0: #0E43A3;
-  --sky-1: #1D63CC;
-  --sky-2: #5A9DEE;
-  --sky-3: #B4D6F8;
-  --sky-4: #EEF5FC;
-  --ground: 60vh;
-
+  --page: #EEF6F1;
   --paper: #FFFFFF;
-  --mist: #EFF4FB;
-  --line: #DDE6F2;
 
-  --ink: #0F2147;
-  --ink-soft: #45577A;
-  --ink-faint: #5F7090;
+  --green-50: #E4F3EA;
+  --green-100: #CDEBD8;
+  --green-200: #A6DBBD;
+  --green-400: #3A9B6F;
+  --green-600: #0C7A50;
+  --green-700: #0A6844;
+  --green-800: #084F35;
+  --pine: #0A3325;
 
-  --blue: #1757C7;
-  --blue-press: #0F47A9;
-  --gold: #FFB52E;
-  --tight: #9A4A0E;
-  --tight-bg: #FDF0E1;
-  --over: #B0303C;
-  --over-bg: #FBEBEC;
+  --ink: #0B2C20;
+  --soft: #446156;
+  --line: #D5E6DC;
 
-  --text: "Headroom Text", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --display: "Headroom Display", "Headroom Text", system-ui, sans-serif;
+  /* Only ever used when money is tight or short. */
+  --tight-1: #935C0B;
+  --tight-2: #6F4405;
+  --short-1: #A3402C;
+  --short-2: #76291B;
 
-  --gutter: 24px;
-  --nav: 72px;
-  --safe-t: env(safe-area-inset-top, 0px);
-  --safe-b: env(safe-area-inset-bottom, 0px);
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-}
-:root[data-sky="dusk"] {
-  --sky-0: #142D63;
-  --sky-1: #3A5290;
-  --sky-2: #D98F62;
-  --sky-3: #FBC584;
-  --sky-4: #FFF1DE;
-}
-:root[data-sky="storm"] {
-  --sky-0: #223048;
-  --sky-1: #3A4B66;
-  --sky-2: #7083A0;
-  --sky-3: #B7C3D0;
-  --sky-4: #ECF0F4;
+  --font: "Google Sans Flex Variable", system-ui, sans-serif;
+
+  --gutter: 16px;
+  --nav: 76px;
+  --safe-t: max(env(safe-area-inset-top), 14px);
+  --safe-b: env(safe-area-inset-bottom);
+
+  --spring: linear(0, .0325, .1118, .216, .3298, .4428, .5485, .6431, .725, .7938, .8501, .895, .93, .9565, .976, .9899, .9993, 1.0054, 1.0089, 1.0107, 1.0111, 1.0107, 1.0098, 1.0087, 1.0074, 1.0061, 1.005, 1.0039, 1);
+  --t-press: 120ms;
+  --t-ui: 380ms;
+  --t-pose: 760ms;
 }
 
-/* ------------------------------------------------------------------- base */
+/* ---------- 2. Base ---------- */
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
 }
 html {
   color-scheme: light;
-  background: var(--paper);
+  background: var(--page);
   scrollbar-width: none;
 }
 html::-webkit-scrollbar {
@@ -101,36 +57,249 @@ html::-webkit-scrollbar {
 body {
   margin: 0;
   min-height: 100dvh;
-  font: 400 17px/1.45 var(--text);
+  font: 400 16px/1.4 var(--font);
   color: var(--ink);
   overscroll-behavior: none;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
-}
-h1,
-h2,
-p,
-ul {
-  margin: 0;
-}
-ul {
-  padding: 0;
-  list-style: none;
+  font-synthesis: none;
 }
 button {
   font: inherit;
   color: inherit;
+  text-align: left;
   cursor: pointer;
   touch-action: manipulation;
 }
+h1 {
+  font-size: 32px;
+  line-height: 1.12;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+h2 {
+  font-size: 20px;
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+}
 :focus-visible {
-  outline: 3px solid var(--blue);
+  outline: 3px solid var(--green-400);
   outline-offset: 3px;
 }
-.on-sky :focus-visible,
-.on-sky:focus-visible {
-  outline-color: #fff;
+.num {
+  font-feature-settings: "tnum", "lnum";
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.muted {
+  color: var(--soft);
+}
+.small {
+  font-size: 15px;
 }
 
+/* ---------- 3. Screens ---------- */
+.screen {
+  width: 100%;
+  max-width: 430px;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: var(--safe-t) var(--gutter) calc(var(--nav) + var(--safe-b) + 24px);
+  display: flex;
+  flex-direction: column;
+}
+.screen--full {
+  padding-bottom: calc(16px + var(--safe-b));
+}
+.enter {
+  animation: enter var(--t-ui) var(--spring);
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+.head {
+  display: flex;
+  align-items: center;
+  height: 48px;
+  margin-bottom: 18px;
+}
+.sect {
+  margin: 30px 8px 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.big {
+  font-size: clamp(72px, 21.8vw, 88px);
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: -0.055em;
+  margin: 8px 0 12px -4px;
+}
+.big--long {
+  font-size: clamp(58px, 17.4vw, 70px);
+}
+
+/* ---------- 4. Buttons ---------- */
+.btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 58px;
+  flex: none;
+  border-radius: 20px;
+  background: var(--green-700);
+  color: #fff;
+  font-weight: 600;
+  font-size: 18px;
+  letter-spacing: -0.01em;
+  transition: transform var(--t-press), background 160ms;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), 0 8px 18px -8px rgb(8 80 52 / 0.55);
+}
+.btn:active {
+  transform: scale(0.975);
+  background: var(--green-800);
+}
+.btn:disabled {
+  background: #C6DCD0;
+  color: #3E5D50;
+  box-shadow: none;
+  transform: none;
+  cursor: not-allowed;
+}
+.btn--soft {
+  background: var(--green-100);
+  color: var(--ink);
+  box-shadow: none;
+}
+.btn--soft:active {
+  background: var(--green-200);
+}
+.btn--short {
+  background: var(--short-1);
+}
+.btn--short:active {
+  background: var(--short-2);
+}
+.btn2 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 52px;
+  width: 100%;
+  font-weight: 600;
+  font-size: 17px;
+  color: var(--green-700);
+}
+.btn2--short {
+  color: var(--short-1);
+}
+.ibtn {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+}
+.ibtn:active {
+  background: var(--green-100);
+}
+
+/* ---------- 5. Fields ---------- */
+.label {
+  display: block;
+  font-weight: 600;
+  font-size: 15px;
+  margin: 0 0 6px 2px;
+}
+.box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 58px;
+  border-radius: 18px;
+  background: var(--paper);
+  padding: 0 18px;
+  border: 1.5px solid var(--line);
+  width: 100%;
+  min-width: 0;
+  font-size: 18px;
+  transition: border-color 160ms;
+}
+.box:focus-within {
+  border-color: var(--green-600);
+  box-shadow: 0 0 0 4px rgb(12 122 80 / 0.14);
+}
+.box input {
+  border: 0;
+  background: none;
+  outline: 0;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  font-weight: 500;
+}
+.box input::placeholder {
+  color: #587065;
+  opacity: 1;
+}
+/* The native picker sits invisibly over our own text and icon. */
+.box--date {
+  justify-content: space-between;
+  padding: 0 14px;
+  white-space: nowrap;
+}
+.box--date svg {
+  flex: none;
+}
+@media (max-width: 340px) {
+  .row2 .box--date svg {
+    display: none;
+  }
+}
+.box--date input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+.box--date input::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.money {
+  display: flex;
+  align-items: baseline;
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  font-size: 64px;
+  line-height: 1;
+}
+.money input {
+  border: 0;
+  background: none;
+  outline: 0;
+  width: 100%;
+  min-width: 0;
+  font-weight: 600;
+  letter-spacing: inherit;
+  caret-color: var(--green-600);
+  height: 72px;
+}
+.money input::placeholder {
+  color: #6B8E7D;
+  opacity: 1;
+}
 input[type="number"] {
   appearance: textfield;
 }
@@ -139,518 +308,229 @@ input[type="number"]::-webkit-inner-spin-button {
   appearance: none;
   margin: 0;
 }
-
-.num {
-  font-variant-numeric: tabular-nums;
+.row2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 10px;
 }
 
-/* -------------------------------------------------------------------- sky */
-.sky {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background:
-    linear-gradient(
-      to bottom,
-      var(--sky-0) 0,
-      var(--sky-1) calc(var(--ground) * 0.36),
-      var(--sky-1) calc(var(--ground) * 0.56),
-      var(--sky-2) calc(var(--ground) * 0.74),
-      var(--sky-3) calc(var(--ground) * 0.87),
-      var(--sky-4) calc(var(--ground) * 0.98),
-      #fff calc(var(--ground) * 1.08)
-    );
-}
-.sky canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  transition: opacity 700ms ease;
-}
-.sky canvas[data-ready="true"] {
-  opacity: 1;
-}
-
-/* ------------------------------------------------------------------ shell */
-.screen {
+.seg {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  background: var(--green-100);
+  border-radius: 18px;
+  padding: 4px;
   position: relative;
-  overflow-x: clip;
+}
+.seg button {
+  height: 46px;
+  border-radius: 14px;
+  text-align: center;
+  font-weight: 500;
+  color: #2C5445;
+  position: relative;
   z-index: 1;
-  width: 100%;
-  max-width: 430px;
-  min-height: 100dvh;
-  margin: 0 auto;
-  display: flex;
-  flex-direction: column;
 }
-
-/* The part of a screen that is sky. Its last 40px is ground for shadows. */
-.sky-part {
-  position: relative;
-  color: #fff;
-  padding: calc(var(--safe-t) + 28px) var(--gutter) 0;
-  display: flex;
-  flex-direction: column;
+.seg button[aria-pressed="true"] {
+  color: var(--ink);
+  font-weight: 600;
 }
-.ground-mark {
+.seg::before {
+  content: "";
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 46px;
-  height: 0;
-}
-/* See-through at the very top so the coins' shadows fall onto it. */
-.ground-part {
-  position: relative;
-  flex: 1;
-  padding: 0 var(--gutter);
-  background: linear-gradient(to bottom, rgb(255 255 255 / 0), #fff 40px);
-}
-.ground-part--tabs {
-  padding-bottom: calc(var(--nav) + var(--safe-b) + 32px);
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / var(--n, 3));
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(8 60 40 / 0.18);
+  transform: translateX(calc(var(--k, 0) * 100%));
+  transition: transform var(--t-ui) var(--spring);
 }
 
-.title {
-  font: 700 36px/1.08 var(--display);
-  font-stretch: 108%;
-  letter-spacing: -0.012em;
-  text-wrap: balance;
-}
-.lede {
-  margin-top: 12px;
-  font-size: 17px;
-  line-height: 1.45;
-  max-width: 34ch;
-  text-wrap: pretty;
-}
-.section-title {
-  font: 700 21px/1.2 var(--display);
-  font-stretch: 106%;
-  margin-bottom: 6px;
-}
-.note {
-  font-size: 14px;
-  line-height: 1.45;
-  color: var(--ink-faint);
-}
-
-/* The number. Sized to its own length so it always fills the line. */
-.figure {
-  font-family: var(--display);
-  font-weight: 750;
-  font-stretch: 116%;
-  line-height: 0.98;
-  letter-spacing: -0.028em;
-  white-space: nowrap;
-  font-size: min(112px, calc((min(100vw, 430px) - 48px) / (var(--len, 4) * 0.665)));
-}
-
-/* --------------------------------------------------------------- compact bar */
-.topbar {
-  position: fixed;
-  z-index: 30;
-  top: 0;
-  left: 0;
-  right: 0;
-  padding: calc(var(--safe-t) + 12px) var(--gutter) 12px;
-  background: var(--sky-0);
-  color: #fff;
-}
-.topbar > div {
-  max-width: 382px;
-  margin: 0 auto;
+.bars {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
+  gap: 6px;
+  flex: 1;
+}
+.bars i {
+  height: 5px;
+  border-radius: 9px;
+  background: var(--green-100);
+  flex: 1;
+  overflow: hidden;
+}
+.bars i::after {
+  content: "";
+  display: block;
+  height: 100%;
+  background: var(--green-700);
+  border-radius: 9px;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 500ms var(--spring);
+}
+.bars i.d::after {
+  transform: none;
+}
+
+/* ---------- 6. Lists ---------- */
+.list {
+  padding: 4px 16px;
+  background: var(--paper);
+  border-radius: 28px;
+  box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgb(8 60 40 / 0.08), 0 12px 24px -16px rgb(8 60 40 / 0.25);
+}
+.li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 78px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+li:last-child > .li {
+  border-bottom: 0;
+}
+button.li:active:not(:disabled) {
+  opacity: 0.6;
+}
+.li > svg {
+  flex: none;
+}
+.li > .caret {
+  color: #5C7A6D;
+}
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+.grow b {
+  display: block;
+  font-weight: 600;
+  font-size: 17px;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.grow span {
+  display: block;
+  color: var(--soft);
   font-size: 15px;
 }
-.topbar strong {
-  font: 700 22px/1 var(--display);
-  font-stretch: 110%;
-  font-variant-numeric: tabular-nums;
+.li--short b {
+  color: #9A3622;
+}
+.val {
+  font-size: 18px;
+  font-weight: 600;
+}
+.date {
+  width: 52px;
+  height: 56px;
+  border-radius: 14px;
+  background: var(--green-50);
+  display: grid;
+  place-content: center;
+  text-align: center;
+  line-height: 1.05;
+  flex: none;
+}
+.date small {
+  font-size: 13px;
+  color: var(--soft);
+  font-weight: 500;
+  display: block;
+}
+.date b {
+  font-size: 20px;
+  font-weight: 600;
 }
 
-/* --------------------------------------------------------------- navigation */
-.tabbar {
-  position: fixed;
-  z-index: 40;
+/* ---------- 7. Chart (Spending patterns only) ---------- */
+.chart {
+  height: 196px;
+  margin: 22px 0 6px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+}
+.chart button {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 28px;
+}
+.chart i {
+  width: 26px;
+  border-radius: 7px 7px 0 0;
+  background: var(--green-400);
+  height: calc(var(--h) * 1%);
+  transition: background 160ms;
+}
+.chart em {
+  position: absolute;
   bottom: 0;
+  font-style: normal;
+  font-size: 14px;
+  color: var(--soft);
+  white-space: nowrap;
+}
+.chart button[data-active="true"] i {
+  background: var(--pine);
+}
+.chart button[data-active="true"] em {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* ---------- 8. Bottom bar, sheet, toast ---------- */
+.nav {
+  position: fixed;
   left: 0;
   right: 0;
+  bottom: 0;
   max-width: 430px;
   margin: 0 auto;
   height: calc(var(--nav) + var(--safe-b));
-  padding: 0 12px var(--safe-b);
-  display: flex;
-  background: var(--paper);
+  padding: 8px 14px var(--safe-b) 8px;
+  background: #fff;
   border-top: 1px solid var(--line);
+  display: flex;
+  align-items: flex-start;
+  z-index: 10;
 }
 .tab {
   flex: 1;
-  border: 0;
-  background: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  font-size: 13px;
-  font-weight: 550;
-  color: var(--ink-faint);
-}
-.tab .pill {
-  position: relative;
-  width: 60px;
-  height: 32px;
+  height: 60px;
   display: grid;
-  place-items: center;
-}
-.tab .pill svg {
-  position: relative;
-}
-.tab .pill-bg {
-  position: absolute;
-  inset: 0;
-  border-radius: 16px;
-  background: #DCE8FB;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--soft);
 }
 .tab[aria-current="page"] {
-  color: var(--ink);
-  font-weight: 650;
+  color: var(--green-700);
+  font-weight: 600;
 }
-.tab[aria-current="page"] svg {
-  color: var(--blue);
-}
-
-/* The one thing you do every day, always under your thumb. */
-.tab-add {
-  align-self: center;
-  width: 92px;
-  height: 52px;
-  margin: 0 4px 0 8px;
-  padding: 0 10px 0 6px;
-  border: 0;
+.nav .add {
+  width: auto;
+  padding: 0 22px 0 16px;
+  height: 54px;
   border-radius: 18px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  background: var(--blue);
-  color: #fff;
-  font-size: 16px;
-  font-weight: 650;
-  transition: background 160ms, scale 160ms var(--ease-out);
-}
-.tab-add:active {
-  background: var(--blue-press);
-  scale: 0.96;
-}
-
-/* ----------------------------------------------------------------- buttons */
-.btn {
-  width: 100%;
-  min-height: 58px;
-  padding: 0 24px;
-  border: 0;
-  border-radius: 29px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
+  margin: 3px 0 0 8px;
   font-size: 17px;
-  font-weight: 650;
-  background: var(--blue);
-  color: #fff;
-  transition: background 160ms, scale 160ms var(--ease-out);
-}
-.btn:active:not(:disabled) {
-  background: var(--blue-press);
-  scale: 0.98;
-}
-.btn:disabled {
-  background: #D9E2EF;
-  color: #5F7090;
-  cursor: not-allowed;
-}
-.btn--soft {
-  background: var(--mist);
-  color: var(--ink);
-}
-.btn--soft:active:not(:disabled) {
-  background: #DFE9F6;
-}
-.btn--danger {
-  background: var(--over);
-}
-.btn--danger:active:not(:disabled) {
-  background: #8F2430;
-}
-.btn--quiet {
-  background: none;
-  color: var(--blue);
-}
-.btn--quiet:active:not(:disabled) {
-  background: var(--mist);
-}
-.btn--quiet.is-danger {
-  color: var(--over);
-}
-.link {
-  border: 0;
-  background: none;
-  padding: 12px 0;
-  margin: -12px 0;
-  font-weight: 650;
-  color: var(--blue);
-  text-decoration: underline;
-  text-decoration-thickness: 1.5px;
-  text-underline-offset: 4px;
-}
-.on-sky .link,
-.link.on-sky {
-  color: #fff;
-}
-.round-btn {
-  width: 48px;
-  height: 48px;
-  border: 0;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  background: var(--mist);
-}
-.on-sky .round-btn {
-  background: rgb(255 255 255 / 0.18);
-  color: #fff;
 }
 
-/* -------------------------------------------------------------------- rows */
-.row {
-  width: 100%;
-  min-height: 72px;
-  padding: 10px 0;
-  border: 0;
-  background: none;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  text-align: left;
-}
-button.row {
-  border-radius: 18px;
-  transition: background 160ms;
-}
-button.row:active:not(:disabled) {
-  background: var(--mist);
-}
-.row-main {
-  flex: 1;
-  min-width: 0;
-}
-.row-main > span {
-  display: block;
-}
-.row-title {
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.row-sub {
-  font-size: 14px;
-  color: var(--ink-faint);
-}
-.row-value {
-  font: 650 19px/1 var(--display);
-  font-stretch: 104%;
-}
-.row > svg:last-child {
-  color: #8A9AB6;
-  flex-shrink: 0;
-  margin-left: -8px;
-}
-
-/* A flat cousin of the 3D coins, so the list and the scene read as one. */
-.coin {
-  width: 46px;
-  height: 46px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  color: #1C305A;
-  background: linear-gradient(145deg, #FDFEFF 8%, #D3DEED 55%, #B4C4DA 100%);
-  box-shadow:
-    inset 0 0 0 2.5px rgb(255 255 255 / 0.75),
-    inset 0 0 0 3.5px rgb(110 134 172 / 0.35),
-    0 2px 0 #97AAC6;
-}
-.coin--gold {
-  color: #6A4000;
-  background: linear-gradient(145deg, #FFE9AE 8%, #FFC24A 52%, #EE9E16 100%);
-  box-shadow:
-    inset 0 0 0 2.5px rgb(255 240 200 / 0.8),
-    inset 0 0 0 3.5px rgb(176 108 0 / 0.35),
-    0 2px 0 #C47D06;
-}
-.glyph {
-  width: 46px;
-  height: 46px;
-  border-radius: 16px;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  background: var(--mist);
-  color: var(--blue);
-}
-.glyph--danger {
-  background: var(--over-bg);
-  color: var(--over);
-}
-
-/* ------------------------------------------------------------------ fields */
-.field {
-  display: block;
-}
-.field-label {
-  display: block;
-  margin-bottom: 8px;
-  font-size: 15px;
-  font-weight: 600;
-}
-.input {
-  width: 100%;
-  min-width: 0;
-  height: 58px;
-  padding: 0 18px;
-  border: 0;
-  border-radius: 18px;
-  background: var(--mist);
-  color: var(--ink);
-  font: 500 17px var(--text);
-  display: flex;
-  align-items: center;
-  outline: none;
-  box-shadow: inset 0 0 0 0 var(--blue);
-  transition: box-shadow 140ms;
-}
-.input:focus,
-.input:focus-within {
-  box-shadow: inset 0 0 0 2px var(--blue);
-}
-.input::placeholder,
-.input input::placeholder {
-  color: #687997;
-  opacity: 1;
-}
-.input input {
-  flex: 1;
-  min-width: 0;
-  height: 100%;
-  border: 0;
-  background: none;
-  outline: none;
-  color: inherit;
-  font: inherit;
-}
-.date-field {
-  position: relative;
-}
-.date-field input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-}
-.date-field input::-webkit-calendar-picker-indicator {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-/* Big money entry: the same type as the number on Home. */
-.amount {
-  display: flex;
-  align-items: baseline;
-  gap: 4px;
-  font: 750 64px/1.1 var(--display);
-  font-stretch: 114%;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-}
-.amount input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  padding: 0;
-  background: none;
-  outline: none;
-  color: inherit;
-  font: inherit;
-  font-stretch: inherit;
-  letter-spacing: inherit;
-}
-.amount input::placeholder {
-  color: currentColor;
-  opacity: 0.42;
-}
-.amount span {
-  opacity: 0.7;
-}
-
-.segmented {
-  display: flex;
-  padding: 4px;
-  border-radius: 20px;
-  background: var(--mist);
-}
-.segmented button {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-  min-height: 48px;
-  padding: 0 2px;
-  border: 0;
-  border-radius: 16px;
-  background: none;
-  font-size: 15px;
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-  font-weight: 600;
-  color: var(--ink-soft);
-}
-.segmented button[aria-pressed="true"] {
-  color: var(--ink);
-}
-.segmented .thumb {
-  position: absolute;
-  inset: 0;
-  border-radius: 16px;
-  background: #fff;
-  box-shadow: 0 1px 3px rgb(15 33 71 / 0.16);
-}
-.segmented .label {
-  position: relative;
-}
-.on-sky .segmented {
-  background: rgb(9 36 92 / 0.34);
-}
-.on-sky .segmented button {
-  color: #fff;
-}
-.on-sky .segmented button[aria-pressed="true"] {
-  color: var(--ink);
-}
-
-/* ------------------------------------------------------------------- sheet */
 .sheet-wrap {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  z-index: 20;
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -658,7 +538,7 @@ button.row:active:not(:disabled) {
 .scrim {
   position: absolute;
   inset: 0;
-  background: rgb(8 24 62 / 0.45);
+  background: rgb(6 38 27 / 0.46);
 }
 .sheet {
   position: relative;
@@ -668,258 +548,88 @@ button.row:active:not(:disabled) {
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
-  padding: 12px var(--gutter) calc(var(--safe-b) + 24px);
+  background: var(--page);
   border-radius: 32px 32px 0 0;
-  background: var(--paper);
+  padding: 10px var(--gutter) calc(18px + var(--safe-b));
 }
 .sheet::before {
   content: "";
   display: block;
-  width: 36px;
-  height: 4px;
-  margin: 0 auto 14px;
-  border-radius: 2px;
-  background: #C3CFE0;
+  width: 40px;
+  height: 5px;
+  border-radius: 9px;
+  background: #B5CDC0;
+  margin: 0 auto 8px;
 }
 .sheet-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 16px;
+  height: 48px;
+  margin: 0 0 8px 6px;
+}
+.sheet-head h2 {
+  font-size: 24px;
+}
+.sheet .money {
+  margin: 0 6px;
 }
 .sheet form {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 20px;
+  gap: 16px;
 }
 
-/* ------------------------------------------------------------------ notices */
+.toast {
+  position: fixed;
+  z-index: 12;
+  left: var(--gutter);
+  right: var(--gutter);
+  bottom: calc(var(--nav) + var(--safe-b) + 14px);
+  max-width: 398px;
+  margin: 0 auto;
+  min-height: 54px;
+  padding: 8px 18px;
+  display: flex;
+  align-items: center;
+  border-radius: 18px;
+  background: var(--pine);
+  color: #fff;
+}
+
 .notice {
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  padding: 16px 8px 16px 16px;
-  border-radius: 22px;
-  background: var(--mist);
-  font-size: 15px;
-  line-height: 1.42;
-}
-.notice > div {
-  flex: 1;
-  min-width: 0;
+  padding: 14px 6px 14px 16px;
+  border-radius: 18px;
+  background: var(--green-100);
+  font-size: 16px;
 }
 .notice > svg {
-  flex-shrink: 0;
+  flex: none;
 }
-.notice .close {
-  width: 40px;
-  height: 40px;
-  margin: -9px 0;
-  border: 0;
-  background: none;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-}
-.notice--tight {
-  background: var(--tight-bg);
-  color: var(--tight);
+.notice .ibtn {
+  margin: -12px 0;
 }
 .notice--over {
-  background: var(--over-bg);
-  color: var(--over);
+  background: var(--paper);
+  color: var(--short-1);
 }
-.notice .link {
-  color: inherit;
-}
-.toast {
-  position: fixed;
-  z-index: 70;
-  left: 50%;
-  bottom: calc(var(--nav) + var(--safe-b) + 22px);
-  max-width: calc(100vw - 120px);
-  padding: 15px 20px;
-  border-radius: 20px;
-  background: var(--ink);
-  color: #fff;
-  font-size: 15px;
-  font-weight: 550;
-}
-
-/* Label that floats over a tapped stack of coins. */
-.stack-tag {
-  position: fixed;
-  z-index: 5;
-  left: 0;
-  top: 0;
-  padding: 8px 13px;
-  border-radius: 14px;
-  background: #fff;
-  color: var(--ink);
-  font-size: 14px;
+.link {
+  min-height: 44px;
+  margin-bottom: -12px;
   font-weight: 600;
-  white-space: nowrap;
-  box-shadow: 0 6px 18px -4px rgb(10 35 90 / 0.4);
-  pointer-events: none;
-}
-
-/* ---------------------------------------------------------------- progress */
-.steps {
-  flex: 1;
-  display: flex;
-  gap: 6px;
-}
-.steps span {
-  flex: 1;
-  height: 5px;
-  border-radius: 3px;
-  background: rgb(255 255 255 / 0.3);
-  overflow: hidden;
-}
-.steps span::after {
-  content: "";
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: #fff;
-  transform: translateX(-101%);
-  transition: transform 520ms var(--ease-out);
-}
-.steps span.done::after {
-  transform: none;
-}
-
-/* ------------------------------------------------------------------- intro */
-.intro {
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  color: #fff;
-  text-align: center;
-  cursor: pointer;
-}
-.intro-line {
-  position: absolute;
-  left: var(--gutter);
-  right: var(--gutter);
-  top: 17%;
-  font: 700 38px/1.1 var(--display);
-  font-stretch: 110%;
-  letter-spacing: -0.012em;
-  text-wrap: balance;
-}
-.intro-brand {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 15%;
-}
-.intro-brand h1 {
-  font: 780 56px/1 var(--display);
-  font-stretch: 122%;
-  letter-spacing: -0.03em;
-}
-.intro-brand p {
-  margin-top: 14px;
-  font-size: 18px;
-  font-weight: 500;
-}
-.intro-skip {
-  position: absolute;
-  bottom: calc(var(--safe-b) + 20px);
-  left: 50%;
-  translate: -50% 0;
-  min-width: 96px;
-  min-height: 48px;
-  border: 0;
-  background: none;
-  font-weight: 600;
-  color: var(--ink-soft);
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .steps span::after,
-  .sky canvas,
-  .btn {
-    transition: none;
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    animation-duration: 0.01ms !important;
   }
-}
-
-.legend {
-  position: relative;
-  display: flex;
-  justify-content: center;
-  gap: 28px;
-  font-size: 16px;
-  color: var(--ink-soft);
-}
-.legend span {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-}
-.legend b {
-  color: var(--ink);
-  font-weight: 650;
-}
-.dot {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: linear-gradient(145deg, #fff, #B9C8DD 85%);
-  box-shadow: inset 0 0 0 1px rgb(100 124 162 / 0.6);
-}
-.dot--gold {
-  background: linear-gradient(145deg, #FFE3A0, #F2A31C 85%);
-  box-shadow: inset 0 0 0 1px rgb(176 108 0 / 0.5);
-}
-
-/* Tap targets and labels laid over the 3D coin chart. */
-.chart {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 270px;
-  display: flex;
-  justify-content: center;
-  color: var(--ink);
-}
-.chart button {
-  width: var(--step);
-  padding: 0;
-  border: 0;
-  border-radius: 14px;
-  background: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-}
-.on-sky .chart button:focus-visible {
-  outline-color: var(--blue);
-  outline-offset: -3px;
-}
-.chart-day {
-  font-size: 13px;
-  line-height: 20px;
-  color: var(--ink-soft);
-  white-space: nowrap;
-}
-.chart-amt {
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 650;
-}
-.chart i {
-  width: 28px;
-  margin-bottom: 26px;
-  border-radius: 8px;
-  background: #C6D3E5;
-}
-.chart i[data-active="true"] {
-  background: var(--gold);
-}
-.day-pad .input {
-  padding-left: 58px;
 }
