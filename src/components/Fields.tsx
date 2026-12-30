@@ -34,11 +34,13 @@ interface InputProps {
   id?: string;
   label?: string;
   placeholder?: string;
-  autoFocus?: boolean;
 }
 
-/** Large money entry, set in the same type as the number on Home. */
-export function BigMoneyInput({ value, onChange, id, label, placeholder = "0", autoFocus }: InputProps) {
+/**
+ * Large money entry, set in the same type as the number on Home. In a sheet,
+ * it takes the focus once the sheet has slid in.
+ */
+export function BigMoneyInput({ value, onChange, id, label, placeholder = "0" }: InputProps) {
   // Shrinks once the amount would no longer fit the line.
   const ems = Math.max(value.length, 3) * 0.62 + 0.7;
   const fontSize = `min(64px, calc((100cqw - 48px) / ${ems}))`;
@@ -55,7 +57,7 @@ export function BigMoneyInput({ value, onChange, id, label, placeholder = "0", a
         placeholder={placeholder}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        autoFocus={autoFocus}
+        data-first
       />
     </div>
   );
@@ -80,7 +82,7 @@ export function MoneyInput({ value, onChange, id, label, placeholder = "0" }: In
   );
 }
 
-export function TextInput({ value, onChange, id, label, placeholder, autoFocus }: InputProps) {
+export function TextInput({ value, onChange, id, label, placeholder }: InputProps) {
   return (
     <div className="box">
       <input
@@ -90,14 +92,22 @@ export function TextInput({ value, onChange, id, label, placeholder, autoFocus }
         placeholder={placeholder}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        autoFocus={autoFocus}
       />
     </div>
   );
 }
 
-/** `short` drops the weekday, for the narrow half of a row. */
-export function DateInput({ value, onChange, id, short }: InputProps & { short?: boolean }) {
+export const isoDay = (d: Date) => format(d, "yyyy-MM-dd");
+export const today = () => isoDay(new Date());
+
+interface DateInputProps extends InputProps {
+  /** Drops the weekday, for the narrow half of a row. */
+  short?: boolean;
+  min?: string;
+  max?: string;
+}
+
+export function DateInput({ value, onChange, id, short, min, max }: DateInputProps) {
   const date = value ? parseISO(value) : null;
   const text = !date ? "Pick a date" : isToday(date) ? "Today" : format(date, short ? "MMM d" : "EEE, MMM d");
   return (
@@ -105,7 +115,14 @@ export function DateInput({ value, onChange, id, short }: InputProps & { short?:
       <span>{text}</span>
       <CalendarBlankIcon />
       {/* Clearing the picker keeps the last date: every date here is needed. */}
-      <input id={id} type="date" value={value} onChange={(e) => e.target.value && onChange(e.target.value)} />
+      <input
+        id={id}
+        type="date"
+        value={value}
+        min={min}
+        max={max}
+        onChange={(e) => e.target.value && onChange(e.target.value)}
+      />
     </div>
   );
 }

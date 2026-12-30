@@ -4,7 +4,7 @@ import { ArrowLeftIcon, PlusIcon } from "@phosphor-icons/react";
 import type { AppData, PayFrequency } from "../types";
 import { generateId } from "../lib/storage";
 import { billDate } from "../lib/finance";
-import { BigMoneyInput, clampDay, DateInput, DayInput, Field, FREQUENCY_OPTIONS, MoneyInput } from "./Fields";
+import { BigMoneyInput, clampDay, DateInput, DayInput, Field, FREQUENCY_OPTIONS, MoneyInput, today } from "./Fields";
 import Segmented from "./Segmented";
 
 export type SetupStep = 1 | 2 | 3;
@@ -62,6 +62,8 @@ export default function SetupFlow({ step, draft, setDraft, nextPayday, low, onSt
         ? Number(draft.payAmount) > 0
         : true;
 
+  const toAmount = () => billRow.current?.querySelector("input")?.focus();
+
   const withBill = () => {
     if (!(Number(amount) > 0)) return null;
     const bill = {
@@ -76,7 +78,7 @@ export default function SetupFlow({ step, draft, setDraft, nextPayday, low, onSt
   const addBill = () => {
     const next = withBill();
     if (!next) {
-      billRow.current?.querySelector("input")?.focus();
+      toAmount();
       return;
     }
     const due = billDate(next.bill.dayOfMonth);
@@ -102,7 +104,7 @@ export default function SetupFlow({ step, draft, setDraft, nextPayday, low, onSt
 
   const slot = step ? "slot on" : "slot";
   return (
-    <form style={{ display: "contents" }} onSubmit={submit} aria-label="Setup" inert={!step}>
+    <form style={{ display: "contents" }} onSubmit={submit} aria-label="Setup" inert={!step} noValidate>
       <div className={`${slot} slot--bar`}>
         <button
           type="button"
@@ -138,7 +140,9 @@ export default function SetupFlow({ step, draft, setDraft, nextPayday, low, onSt
           <>
             <div className="row2" style={{ marginTop: 20 }}>
               <Field label="Payday">
-                {(id) => <DateInput id={id} value={draft.nextPayday} onChange={(d) => setDraft({ nextPayday: d })} />}
+                {(id) => (
+                  <DateInput id={id} value={draft.nextPayday} onChange={(d) => setDraft({ nextPayday: d })} min={today()} />
+                )}
               </Field>
               <Field label="Amount">
                 {(id) => (
@@ -167,7 +171,12 @@ export default function SetupFlow({ step, draft, setDraft, nextPayday, low, onSt
           <>
             <div className="chips" role="group" aria-label="Bill" style={{ marginTop: 18, marginBottom: 16 }}>
               {COMMON.map((n) => (
-                <button key={n} type="button" aria-pressed={n === name} onClick={() => setName(n)}>
+                <button key={n} type="button" aria-pressed={n === name}
+                  onClick={() => {
+                    setName(n);
+                    toAmount();
+                  }}
+                >
                   {n}
                 </button>
               ))}

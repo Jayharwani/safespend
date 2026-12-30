@@ -77,11 +77,16 @@ h1 {
   letter-spacing: -0.025em;
   text-wrap: balance;
 }
-h2 {
+h2,
+.h2 {
   font-size: 20px;
   line-height: 1.25;
   font-weight: 600;
   letter-spacing: -0.012em;
+}
+::selection {
+  background: var(--green-200);
+  color: var(--ink);
 }
 :focus-visible {
   outline: 3px solid var(--green-400);
@@ -808,40 +813,121 @@ button.li:active:not(:disabled) {
   font-weight: 600;
 }
 
-/* ---------- 7. Chart (Spending patterns only) ---------- */
+.li--slim {
+  min-height: 57px;
+}
+.panel {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 22px 24px;
+  border-radius: 30px;
+  background: var(--pine);
+  color: #fff;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22);
+  transition: transform var(--t-press);
+}
+.panel:active {
+  transform: scale(0.975);
+}
+.panel > svg {
+  flex: none;
+}
+.panel b {
+  font-size: 20px;
+  letter-spacing: -0.012em;
+}
+.panel .grow,
+.panel .grow span {
+  color: #BFE3CF;
+}
+
+/* ---------- 7. Spending patterns, the only chart ---------- */
+.total {
+  font-size: min(60px, calc((100cqw - 48px) / (var(--len) * 0.56)));
+  font-weight: 600;
+  letter-spacing: -0.05em;
+  line-height: 1.05;
+}
+.change {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 4px;
+  font-weight: 600;
+  color: var(--green-700);
+}
+.change--more {
+  color: var(--tight-1);
+}
+.change svg {
+  flex: none;
+}
 .chart {
+  position: relative;
   height: 196px;
   margin: 22px 0 6px;
+}
+.grid {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px solid var(--line);
+}
+.grid em {
+  position: absolute;
+  right: 0;
+  top: -10px;
+  width: 44px;
+  padding-left: 6px;
+  font-style: normal;
+  font-size: 13px;
+  text-align: right;
+  color: var(--soft);
+  background: var(--page);
+}
+.cols {
+  position: absolute;
+  left: 0;
+  right: 44px;
+  top: 0;
+  bottom: 28px;
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
 }
-.chart button {
+.cols button {
   position: relative;
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding-bottom: 28px;
 }
-.chart i {
+/* The day under a bar is part of what you can tap. */
+.cols button::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 -28px;
+}
+.cols i {
   width: 26px;
+  height: calc(var(--h) * 1%);
   border-radius: 7px 7px 0 0;
   background: var(--green-400);
-  height: calc(var(--h) * 1%);
   transition: background 160ms;
 }
-.chart em {
+.cols em {
   position: absolute;
-  bottom: 0;
+  bottom: -27px;
   font-style: normal;
   font-size: 14px;
-  color: var(--soft);
   white-space: nowrap;
+  color: var(--soft);
 }
-.chart button[data-active="true"] i {
+.cols button[aria-pressed="true"] i {
   background: var(--pine);
 }
-.chart button[data-active="true"] em {
+.cols button[aria-pressed="true"] em {
   color: var(--ink);
   font-weight: 600;
 }
@@ -907,23 +993,26 @@ button.li:active:not(:disabled) {
 }
 .sheet {
   position: relative;
+  display: flex;
+  flex-direction: column;
   width: 100%;
-  max-height: 92%;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: none;
+  max-height: 94%;
+  padding: 0 var(--gutter) calc(18px + var(--safe-b));
   background: var(--page);
   border-radius: 32px 32px 0 0;
-  padding: 10px var(--gutter) calc(18px + var(--safe-b));
+  outline: none;
 }
-.sheet::before {
-  content: "";
-  display: block;
+.sheet-top {
+  flex: none;
+  padding-top: 10px;
+  touch-action: none;
+}
+.grab {
   width: 40px;
   height: 5px;
+  margin: 0 auto 8px;
   border-radius: 9px;
   background: #B5CDC0;
-  margin: 0 auto 8px;
 }
 .sheet-head {
   display: flex;
@@ -935,13 +1024,46 @@ button.li:active:not(:disabled) {
 .sheet-head h2 {
   font-size: 24px;
 }
-.sheet .money {
-  margin: 0 6px;
-}
+/* With the keyboard open the fields scroll and the button stays in sight. */
 .sheet form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.sheet-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
+  min-height: 0;
+  margin: 0 calc(var(--gutter) * -1);
+  padding: 0 var(--gutter) 6px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.sheet-body input {
+  scroll-margin: 24px 0;
+}
+.sheet-body .money {
+  margin: 2px 6px -8px;
+}
+.sheet-foot {
+  flex: none;
+  padding-top: 10px;
+}
+.sheet-foot .effect {
+  margin-bottom: 14px;
+}
+.effect {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  padding: 12px 16px;
+  border-radius: 18px;
+  background: var(--green-100);
+}
+.effect b {
+  font-weight: 600;
 }
 
 .toast {
@@ -951,14 +1073,26 @@ button.li:active:not(:disabled) {
   right: var(--gutter);
   bottom: calc(var(--nav) + var(--safe-b) + 14px);
   min-height: 54px;
-  padding: 8px 18px;
+  padding: 0 8px 0 18px;
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   border-radius: 18px;
   background: var(--pine);
   color: #fff;
 }
-
+.toast span {
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+}
+.toast button {
+  flex: none;
+  height: 44px;
+  padding: 0 14px;
+  font-weight: 600;
+  color: var(--green-200);
+}
 
 @media (prefers-reduced-motion: reduce) {
   *,

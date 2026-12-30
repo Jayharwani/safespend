@@ -1,94 +1,150 @@
 import { useMemo, useState, type CSSProperties } from "react";
-import { ArrowLeftIcon, TrendDownIcon, TrendUpIcon } from "@phosphor-icons/react";
-import type { AppData } from "../types";
-import { formatMoney } from "../lib/finance";
-import { aggregateSpends } from "../lib/insights";
+import { ArrowLeftIcon, PlusIcon, TrendDownIcon, TrendUpIcon } from "@phosphor-icons/react";
+import { format, parseISO } from "date-fns";
+import type { AppData, BudgetProjection } from "../types";
+import { formatExact, formatMoney, formatShort } from "../lib/finance";
+import { chartTop, spendingPatterns, type Range } from "../lib/insights";
 import Segmented from "./Segmented";
 
-type Range = "week" | "month";
+const RANGES = [
+  { value: "week" as const, label: "Week" },
+  { value: "month" as const, label: "Month" },
+];
+const PERIOD = {
+  week: { now: "Spent in the last 7 days", before: "the week before" },
+  month: { now: "Spent in the last 4 weeks", before: "the 4 weeks before" },
+};
 
-export default function InsightsScreen({ data, onBack }: { data: AppData; onBack: () => void }) {
+/** One line that sets what you spend a day against what is safe a day. */
+function advice(average: number, p: BudgetProjection): string {
+  const spent = `You averaged ${formatMoney(average)} a day.`;
+  const safe = formatMoney(p.dailyAllowance);
+  if (p.safeToSpend < 0) return `${spent} You are short by ${formatMoney(-p.safeToSpend)} until ${p.paydayLabel}.`;
+  if (average <= p.dailyAllowance) return `${spent} Your safe amount is ${safe} a day, so you have room.`;
+  if (p.dailyAllowance === 0) return `${spent} You have ${formatMoney(p.safeToSpend)} until ${p.paydayLabel}.`;
+  return `${spent} Staying under ${safe} gets you to ${p.paydayLabel}.`;
+}
+
+interface InsightsScreenProps {
+  data: AppData;
+  projection: BudgetProjection;
+  onBack: () => void;
+  onAddSpend: () => void;
+}
+
+export default function InsightsScreen({ data, projection, onBack, onAddSpend }: InsightsScreenProps) {
   const [range, setRange] = useState<Range>("week");
-  const [selected, setSelected] = useState<number | null>(null);
+  const [picked, setPicked] = useState<number | null>(null);
 
-  const agg = useMemo(() => aggregateSpends(data.oneOffs, range), [data.oneOffs, range]);
-  const active = selected ?? agg.bars.length - 1;
-  const max = Math.max(...agg.bars.map((b) => b.amount), 1);
-  const delta = agg.total - agg.prevTotal;
-  const amount = formatMoney(selected === null ? agg.total : agg.bars[active].amount);
-  const empty = agg.total === 0 && agg.prevTotal === 0;
+  const { bars, total, prevTotal, days } = useMemo(
+    () => spendingPatterns(data.oneOffs, range, data.weekStart),
+    [data.oneOffs, range, data.weekStart]
+  );
+  const at = picked ?? bars.length - 1;
+  const bar = bars[at];
+  const top = chartTop(Math.max(...bars.map((b) => b.amount)));
+  const change = total - prevTotal;
+  const Trend = change < 0 ? TrendDownIcon : TrendUpIcon;
 
-  const compare =
-    agg.prevTotal === 0
-      ? `Nothing was logged in ${agg.prevLabel}, so there's no comparison yet.`
-      : delta === 0
-        ? `The same as ${agg.prevLabel}`
-        : `${formatMoney(Math.abs(delta))} ${delta < 0 ? "less" : "more"} than ${agg.prevLabel}`;
+  const head = (
+    <div className="head">
+      <button type="button" onClick={onBack} className="ibtn" style={{ marginLeft: -12 }} aria-label="Back to menu">
+        <ArrowLeftIcon />
+      </button>
+      <h1 className="h2" style={{ marginLeft: 4 }}>
+        Spending patterns
+      </h1>
+    </div>
+  );
+
+  if (!data.oneOffs.some((e) => e.type === "spend")) {
+    return (
+      <>
+        {head}
+        <p className="muted" style={{ margin: "0 6px 20px" }}>
+          Log your first spend and it shows up here.
+        </p>
+        <button type="button" className="btn" onClick={onAddSpend}>
+          <PlusIcon weight="bold" />
+          Add a spend
+        </button>
+      </>
+    );
+  }
 
   return (
     <>
-      <div className="head">
-        <button type="button" onClick={onBack} className="ibtn" style={{ marginLeft: -12 }} aria-label="Back to menu">
-          <ArrowLeftIcon />
-        </button>
-        <h1 style={{ fontSize: 20, letterSpacing: "-0.012em", marginLeft: 4 }}>Spending patterns</h1>
-      </div>
-
+      {head}
       <Segmented
         label="Period"
-        options={[
-          { value: "week", label: "Week" },
-          { value: "month", label: "Month" },
-        ]}
+        options={RANGES}
         value={range}
         onChange={(r) => {
           setRange(r);
-          setSelected(null);
+          setPicked(null);
         }}
       />
 
-      <div aria-live="polite" style={{ padding: "24px 6px 0" }}>
-        <p className="muted">
-          {selected === null ? `Spent ${agg.periodLabel}` : `Spent ${agg.bars[active].sublabel}`}
+      <div style={{ padding: "24px 6px 0" }}>
+        <p className="muted">{PERIOD[range].now}</p>
+        <p className="total num" style={{ "--len": formatMoney(total).length } as CSSProperties}>
+          {formatMoney(total)}
         </p>
-        <p className="num" style={{ fontSize: 60, fontWeight: 600, letterSpacing: "-0.05em", lineHeight: 1.05 }}>
-          {amount}
-        </p>
-        {empty ? (
-          <p>Nothing logged yet. Log a spend from Home and it shows up here.</p>
-        ) : (
-          <p
-            style={{
-              display: "flex",
-              gap: 8,
-              alignItems: "center",
-              marginTop: 4,
-              fontWeight: 600,
-              color: delta > 0 && agg.prevTotal > 0 ? "var(--tight-1)" : "var(--green-700)",
-            }}
-          >
-            {agg.prevTotal > 0 && delta < 0 && <TrendDownIcon weight="bold" />}
-            {agg.prevTotal > 0 && delta > 0 && <TrendUpIcon weight="bold" />}
-            {compare}
+        {prevTotal > 0 && change !== 0 && (
+          <p className={change < 0 ? "change" : "change change--more"}>
+            <Trend weight="bold" />
+            {formatMoney(Math.abs(change))} {change < 0 ? "less" : "more"} than {PERIOD[range].before}
           </p>
         )}
       </div>
 
       <div className="chart">
-        {agg.bars.map((bar, i) => (
-          <button
-            key={`${range}-${i}`}
-            type="button"
-            data-active={i === active}
-            aria-pressed={selected === i}
-            aria-label={`${bar.sublabel}: ${formatMoney(bar.amount)}`}
-            onClick={() => setSelected(selected === i ? null : i)}
-          >
-            <i style={{ "--h": (bar.amount / max) * 100 } as CSSProperties} />
-            <em>{bar.label}</em>
-          </button>
+        {[0, 0.5, 1].map((g) => (
+          <div key={g} className="grid" style={{ bottom: 28 + 168 * g }} aria-hidden="true">
+            <em className="num">{formatShort(top * g)}</em>
+          </div>
         ))}
+        <div className="cols" role="group" aria-label={range === "week" ? "Days" : "Weeks"}>
+          {bars.map((b, i) => (
+            <button
+              key={`${range}-${i}`}
+              type="button"
+              aria-pressed={i === at}
+              aria-label={`${b.title}, ${formatMoney(b.amount)}`}
+              onClick={() => setPicked(i)}
+            >
+              <i style={{ "--h": (b.amount / top) * 100 } as CSSProperties} />
+              <em>{b.label}</em>
+            </button>
+          ))}
+        </div>
       </div>
+
+      <div aria-live="polite">
+        <div className="sect" style={{ marginTop: 22 }}>
+          <h2>{bar.title}</h2>
+          <span className="val num">{formatMoney(bar.amount)}</span>
+        </div>
+        {bar.spends.length > 0 && (
+          <ul className="list">
+            {bar.spends.map((s) => (
+              <li key={s.id}>
+                <div className="li li--slim">
+                  <span className="grow">
+                    <b>{s.name}</b>
+                    {range === "month" && <span>{format(parseISO(s.date), "EEE, MMM d")}</span>}
+                  </span>
+                  <span className="val num">{formatExact(s.amount)}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <p className="effect" style={{ marginTop: 14 }}>
+        {advice(Math.round(total / days), projection)}
+      </p>
     </>
   );
 }

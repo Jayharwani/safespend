@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useId, useRef, type ReactNode } from "react";
-import { AnimatePresence, motion, useDragControls } from "framer-motion";
+import { AnimatePresence, motion, useDragControls, useIsPresent } from "framer-motion";
 import { XIcon } from "@phosphor-icons/react";
-import { springSoft } from "../lib/motion";
+import { slide } from "../lib/motion";
 
 interface SheetProps {
   open: boolean;
@@ -33,13 +33,22 @@ function SheetBody({ title, onClose, children }: Omit<SheetProps, "open">) {
   const id = useId();
   const panel = useRef<HTMLDivElement>(null);
   const drag = useDragControls();
+  const present = useIsPresent();
   const close = useRef(onClose);
   close.current = onClose;
 
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
     const el = panel.current;
-    if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
+    el?.focus({ preventScroll: true });
+
+    // Only once it has slid in, so the keyboard doesn't push it around.
+    const settled = setTimeout(() => {
+      const field = el?.querySelector<HTMLInputElement>("input[data-first]");
+      if (!field || document.activeElement !== el) return;
+      field.focus();
+      field.select();
+    }, 420);
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") close.current();
@@ -58,18 +67,21 @@ function SheetBody({ title, onClose, children }: Omit<SheetProps, "open">) {
     };
     document.addEventListener("keydown", onKey);
     return () => {
+      clearTimeout(settled);
       document.removeEventListener("keydown", onKey);
       opener?.focus?.({ preventScroll: true });
     };
   }, []);
 
   return (
-    <div className="sheet-wrap">
+    // Out of reach while it slides away, so a second tap can't save twice.
+    <div className="sheet-wrap" inert={!present}>
       <motion.div
         className="scrim"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
+        transition={{ duration: 0.26 }}
         onClick={onClose}
         aria-hidden="true"
       />
@@ -80,23 +92,25 @@ function SheetBody({ title, onClose, children }: Omit<SheetProps, "open">) {
         aria-labelledby={id}
         tabIndex={-1}
         className="sheet"
-        style={{ outline: "none" }}
         drag="y"
         dragListener={false}
         dragControls={drag}
         dragConstraints={{ top: 0, bottom: 0 }}
         dragElastic={{ top: 0, bottom: 0.7 }}
         onDragEnd={(_, info) => (info.offset.y > 120 || info.velocity.y > 600) && onClose()}
-        initial={{ y: "100%" }}
+        initial={{ y: "104%" }}
         animate={{ y: 0 }}
-        exit={{ y: "100%" }}
-        transition={springSoft}
+        exit={{ y: "104%" }}
+        transition={slide}
       >
-        <div className="sheet-head" style={{ touchAction: "none" }} onPointerDown={(e) => drag.start(e)}>
-          <h2 id={id}>{title}</h2>
-          <button type="button" onClick={onClose} className="ibtn" aria-label="Close">
-            <XIcon />
-          </button>
+        <div className="sheet-top" onPointerDown={(e) => drag.start(e)}>
+          <div className="grab" />
+          <div className="sheet-head">
+            <h2 id={id}>{title}</h2>
+            <button type="button" onClick={onClose} className="ibtn" aria-label="Close">
+              <XIcon />
+            </button>
+          </div>
         </div>
         {children}
       </motion.div>

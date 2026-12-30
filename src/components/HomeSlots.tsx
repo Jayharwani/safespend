@@ -15,7 +15,8 @@ interface HomeSlotsProps {
 
 /** What sits above and below the stack on Home. */
 export default function HomeSlots({ on, data, projection, onAddBill, onPlan }: HomeSlotsProps) {
-  const { upcomingBills, nextPayday, daysUntilPayday, status } = projection;
+  const { upcomingBills, laterBills, nextPayday, daysUntilPayday: days, status } = projection;
+  const when = days === 0 ? "today" : days === 1 ? "in 1 day" : `in ${days} days`;
   const slot = on ? "slot on" : "slot";
   const stackHeight = 252 + (plateCount(upcomingBills) - 1) * 64;
   return (
@@ -24,7 +25,7 @@ export default function HomeSlots({ on, data, projection, onAddBill, onPlan }: H
         {format(new Date(), "EEEE, MMMM d")}
       </div>
       <div className={slot} style={{ top: `calc(var(--safe-t) + 52px + ${stackHeight + 16}px)` }} inert={!on}>
-        {data.bills.length === 0 && upcomingBills.length === 0 && (
+        {upcomingBills.length === 0 && laterBills.length === 0 && (
           <button type="button" className="btn btn--soft" style={{ marginBottom: 10 }} onClick={onAddBill}>
             <PlusIcon weight="bold" />
             Add your bills so this is right
@@ -40,7 +41,7 @@ export default function HomeSlots({ on, data, projection, onAddBill, onPlan }: H
           <span className="grow">
             <b>Next paycheck</b>
             <span>
-              {format(nextPayday, "EEE")}, in {daysUntilPayday === 1 ? "1 day" : `${daysUntilPayday} days`}
+              {format(nextPayday, "EEE")}, {when}
             </span>
           </span>
           <span className="val num">+{formatMoney(data.payAmount)}</span>

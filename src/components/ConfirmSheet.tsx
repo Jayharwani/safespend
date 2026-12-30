@@ -11,7 +11,7 @@ export default function ConfirmSheet({ open, onClose, onConfirm, onExport }: Con
   return (
     <Sheet open={open} title="Delete everything?" onClose={onClose}>
       <p className="muted" style={{ margin: "0 6px 22px" }}>
-        Your balance, paycheck, bills and spending history will be erased from this device. This can't be undone.
+        Your balance, paycheck, bills and spending history will be erased from this phone. This can't be undone.
       </p>
       <div style={{ display: "grid", gap: 10 }}>
         <button type="button" className="btn btn--soft" onClick={onExport}>

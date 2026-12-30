@@ -4,6 +4,13 @@ import { defaultData } from "./storage";
 
 const iso = (d: Date) => format(d, "yyyy-MM-dd");
 
+/** Still exactly the example? Then it can go without asking. */
+export function isUntouchedSample(data: AppData): boolean {
+  const gist = (d: AppData) =>
+    JSON.stringify([d.balance, d.payAmount, d.payFrequency, d.bills.map((b) => [b.name, b.amount]), d.oneOffs.length]);
+  return !!data.sample && gist(data) === gist(sampleData());
+}
+
 /** [days ago, what, how much] */
 const SPENDS: [number, string, number][] = [
   [0, "Groceries", 18],

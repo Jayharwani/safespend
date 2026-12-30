@@ -3,7 +3,7 @@
  *
  * What this supports: asking permission, showing a notification while the app
  * is open or on-open (via the service-worker registration so taps are handled
- * by notification-sw.js), and a manual test.
+ * by notification-sw.js), and a first one when alerts are switched on.
  *
  * What it deliberately does NOT do: deliver a push when the app is fully closed
  * (e.g. "you'll dip on Tuesday" arriving on its own). That needs a server to
@@ -62,7 +62,7 @@ async function show(title: string, options: NotificationOptions): Promise<boolea
   if (notifyState() !== "granted") return false;
   const opts: NotificationOptions = {
     icon: "/pwa-192.png",
-    badge: "/pwa-192.png",
+    badge: "/badge-96.png",
     ...options,
   };
   try {
@@ -80,11 +80,9 @@ async function show(title: string, options: NotificationOptions): Promise<boolea
   }
 }
 
-export function sendTestNotification(): Promise<boolean> {
-  return show("Headroom", {
-    body: "Notifications are on. We'll only ping you before you'd dip low.",
-    tag: "headroom-test",
-  });
+/** Sent once when alerts are switched on, so you can see that they arrive. */
+export function sendWelcome(): Promise<boolean> {
+  return show("Headroom", { body: "Alerts are on. You'll hear from us before you'd dip low.", tag: "headroom-on" });
 }
 
 export function sendHeadsUp(body: string, tag: string): Promise<boolean> {

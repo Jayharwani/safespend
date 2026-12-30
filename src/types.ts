@@ -65,12 +65,15 @@ export interface DayProjection {
 export interface BudgetProjection {
   safeToSpend: number;
   dailyAllowance: number;
+  /** 0 on payday itself. */
   daysUntilPayday: number;
   /** The next payday still ahead, rolled forward from the saved one. */
   nextPayday: Date;
   paydayLabel: string;
   totalBillsBeforePayday: number;
   upcomingBills: UpcomingBill[];
+  /** Due on or after payday, so they don't count yet. */
+  laterBills: UpcomingBill[];
   status: BudgetStatus;
   lowestBalance: number;
   lowestBalanceDate: Date | null;

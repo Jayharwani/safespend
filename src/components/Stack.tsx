@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerE
 import { format } from "date-fns";
 import { CheckIcon, StackIcon, WarningIcon } from "@phosphor-icons/react";
 import type { BudgetProjection, UpcomingBill } from "../types";
-import { formatMoney } from "../lib/finance";
+import { formatMoney, whyShort } from "../lib/finance";
 
 /**
  * The stack of plates: your balance at the bottom, bills on it, and what's
@@ -298,17 +298,6 @@ function Strip({ title, sub, amount, hideAmount = false, onTap }: StripProps) {
   );
 }
 
-/** Names the first bill the balance can't cover. */
-function whyShort(balance: number, bills: UpcomingBill[]): string {
-  if (balance < 0) return "Your account is already below zero";
-  let left = balance;
-  for (const b of bills) {
-    left -= b.amount;
-    if (left < 0) return `${b.name} on ${b.dateLabel} takes you below zero`;
-  }
-  return "";
-}
-
 function SafeFace({ projection, balance, onTap }: { projection: BudgetProjection; balance: number; onTap: () => void }) {
   const { safeToSpend, dailyAllowance, daysUntilPayday, paydayLabel, status, upcomingBills } = projection;
   const short = safeToSpend < 0;
@@ -334,7 +323,7 @@ function SafeFace({ projection, balance, onTap }: { projection: BudgetProjection
           <span>
             {short
               ? whyShort(balance, upcomingBills)
-              : `${formatMoney(dailyAllowance)} a day for ${daysUntilPayday === 1 ? "1 day" : `${daysUntilPayday} days`}`}
+              : `${formatMoney(dailyAllowance)} a day for ${daysUntilPayday <= 1 ? "1 day" : `${daysUntilPayday} days`}`}
           </span>
           {!short && (
             <span className="tag">

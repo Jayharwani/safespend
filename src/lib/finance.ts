@@ -44,7 +44,8 @@ function getNextPayday(data: AppData, today: Date): Date {
   // UTC and land on the day before anywhere west of Greenwich.
   let payday = startOfDay(parseISO(data.nextPayday));
 
-  while (isBefore(payday, today) || isSameDay(payday, today)) {
+  // On payday itself this stays today, and rolls on tomorrow.
+  while (isBefore(payday, today)) {
     switch (data.payFrequency) {
       case "weekly":
         payday = addWeeks(payday, 1);
@@ -61,51 +62,43 @@ function getNextPayday(data: AppData, today: Date): Date {
   return payday;
 }
 
+/** Every bill still to come, soonest first. */
+function datedBills(data: AppData, today: Date): UpcomingBill[] {
+  const monthly = data.bills.map((b) => ({ ...b, oneOff: false, date: nextOccurrence(b.dayOfMonth, today) }));
+  const once = data.oneOffs
+    // Spends already came off the balance when they were logged.
+    .filter((e) => e.type === "bill")
+    .map((e) => ({ ...e, oneOff: true, date: startOfDay(parseISO(e.date)) }))
+    .filter((e) => !isBefore(e.date, today));
+  return [...monthly, ...once]
+    .map(({ id, oneOff, name, amount, date }) => ({ id, oneOff, name, amount, date, dateLabel: format(date, "MMM d") }))
+    .sort((a, b) => a.date.getTime() - b.date.getTime());
+}
+
+/** Names the first bill the balance can't cover. */
+export function whyShort(balance: number, bills: UpcomingBill[]): string {
+  if (balance < 0) return "Your account is already below zero";
+  let left = balance;
+  for (const b of bills) {
+    left -= b.amount;
+    if (left < 0) return `${b.name} on ${b.dateLabel} takes you below zero`;
+  }
+  return "";
+}
+
 export function projectBudget(data: AppData, today = new Date()): BudgetProjection {
   const todayStart = startOfDay(today);
   const nextPayday = getNextPayday(data, todayStart);
   const daysUntilPayday = differenceInCalendarDays(nextPayday, todayStart);
 
-  const upcomingBills: UpcomingBill[] = [];
-
-  for (const bill of data.bills) {
-    const date = nextOccurrence(bill.dayOfMonth, todayStart);
-    if (isBefore(date, nextPayday)) {
-      upcomingBills.push({
-        id: bill.id,
-        oneOff: false,
-        name: bill.name,
-        amount: bill.amount,
-        date,
-        dateLabel: format(date, "MMM d"),
-      });
-    }
-  }
-
-  for (const entry of data.oneOffs) {
-    const date = startOfDay(parseISO(entry.date));
-    if (
-      // Spends already came off the balance when they were logged.
-      entry.type === "bill" &&
-      (isSameDay(date, todayStart) || date > todayStart) &&
-      isBefore(date, nextPayday)
-    ) {
-      upcomingBills.push({
-        id: entry.id,
-        oneOff: true,
-        name: entry.name,
-        amount: entry.amount,
-        date,
-        dateLabel: format(date, "MMM d"),
-      });
-    }
-  }
-
-  upcomingBills.sort((a, b) => a.date.getTime() - b.date.getTime());
+  const bills = datedBills(data, todayStart);
+  const upcomingBills = bills.filter((b) => isBefore(b.date, nextPayday));
+  const laterBills = bills.filter((b) => !isBefore(b.date, nextPayday));
 
   const totalBillsBeforePayday = upcomingBills.reduce((sum, b) => sum + b.amount, 0);
   const safeToSpend = data.balance - totalBillsBeforePayday;
-  // Always rounded down, so the days never add up to more than there is.
+  // Rounded down, so the days never add up to more than there is. On payday
+  // itself there is one day left.
   const dailyAllowance = Math.floor(safeToSpend / Math.max(1, daysUntilPayday));
 
   const chartData: DayProjection[] = [];
@@ -160,6 +153,7 @@ export function projectBudget(data: AppData, today = new Date()): BudgetProjecti
     paydayLabel: format(nextPayday, "MMM d"),
     totalBillsBeforePayday,
     upcomingBills,
+    laterBills,
     status,
     lowestBalance,
     lowestBalanceDate,
@@ -209,19 +203,32 @@ export function currencySymbol(code: CurrencyCode = activeCurrency): string {
   }
 }
 
-export function formatMoney(amount: number): string {
-  const { locale, currency } = CURRENCY_LOCALE[activeCurrency] ?? CURRENCY_LOCALE.USD;
-  const abs = Math.abs(Math.round(amount || 0));
-  let formatted: string;
-  try {
-    formatted = new Intl.NumberFormat(locale, {
-      style: "currency",
-      currency,
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(abs);
-  } catch {
-    formatted = `$${abs.toLocaleString("en-US")}`;
+const formatters = new Map<string, Intl.NumberFormat>();
+
+/** Building one of these is slow, and a screen can need dozens. */
+function formatter(options: Intl.NumberFormatOptions): Intl.NumberFormat {
+  const { locale, currency } = CURRENCY_LOCALE[activeCurrency];
+  const key = locale + JSON.stringify(options);
+  let f = formatters.get(key);
+  if (!f) {
+    f = new Intl.NumberFormat(locale, { style: "currency", currency, ...options });
+    formatters.set(key, f);
   }
-  return amount < 0 ? `−${formatted}` : formatted;
+  return f;
 }
+
+export function formatMoney(amount: number): string {
+  const text = formatter({ minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(Math.abs(Math.round(amount || 0)));
+  return amount < 0 ? `−${text}` : text;
+}
+
+/** For one single spend: shows the cents if there are any. */
+export const formatExact = (amount: number) =>
+  Number.isInteger(amount) ? formatMoney(amount) : formatter({}).format(amount);
+
+/** For the side of the chart, where there is room for about five characters. */
+export const formatShort = (amount: number) =>
+  amount < 1000 ? formatMoney(amount) : formatter({ notation: "compact", maximumFractionDigits: 1 }).format(amount);
+
+/** Keeps sums to whole cents: 2500 - 24.1 is not quite 2475.9 to a computer. */
+export const toCents = (amount: number) => Math.round(amount * 100) / 100;

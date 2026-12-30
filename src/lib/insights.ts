@@ -1,64 +1,70 @@
-import { startOfDay, subDays, format, isWithinInterval } from "date-fns";
-import type { OneOffEntry } from "../types";
+import { addDays, differenceInCalendarDays, format, parseISO, startOfDay, startOfWeek, subDays } from "date-fns";
+import type { OneOffEntry, WeekStart } from "../types";
 
-export interface BarDatum {
+export type Range = "week" | "month";
+
+export interface Bar {
+  /** Under the bar. */
   label: string;
+  /** Above the list, once the bar is selected. */
+  title: string;
   amount: number;
-  sublabel: string;
+  spends: OneOffEntry[];
 }
 
-export interface InsightsData {
-  bars: BarDatum[];
+export interface Patterns {
+  bars: Bar[];
   total: number;
+  /** The same number of days, just before. */
   prevTotal: number;
-  periodLabel: string;
-  prevLabel: string;
+  /** Days covered so far. */
+  days: number;
 }
 
-function sumSpendsBetween(spends: { date: string; amount: number }[], start: Date, end: Date) {
-  return spends.reduce((acc, s) => {
-    const d = startOfDay(new Date(s.date + "T00:00:00"));
-    return isWithinInterval(d, { start, end }) ? acc + s.amount : acc;
-  }, 0);
-}
+const sum = (spends: OneOffEntry[]) => spends.reduce((t, s) => t + s.amount, 0);
 
-export function aggregateSpends(
-  oneOffs: OneOffEntry[],
-  range: "week" | "month",
-  today = new Date()
-): InsightsData {
-  const spends = oneOffs
+/** The last 7 days by day, or this week and the three before it by week. */
+export function spendingPatterns(
+  entries: OneOffEntry[],
+  range: Range,
+  weekStart: WeekStart,
+  now = new Date()
+): Patterns {
+  const today = startOfDay(now);
+  const spends = entries
     .filter((e) => e.type === "spend")
-    .map((e) => ({ date: e.date, amount: e.amount }));
-  const t = startOfDay(today);
+    .map((e) => ({ entry: e, date: startOfDay(parseISO(e.date)) }))
+    .sort((a, b) => a.date.getTime() - b.date.getTime());
+  const between = (from: Date, to: Date) => spends.filter((s) => s.date >= from && s.date <= to).map((s) => s.entry);
 
-  if (range === "week") {
-    const bars: BarDatum[] = [];
-    for (let i = 6; i >= 0; i--) {
-      const day = subDays(t, i);
-      bars.push({
-        label: format(day, "EEEEE"),
-        sublabel: format(day, "EEE, MMM d"),
-        amount: sumSpendsBetween(spends, day, day),
-      });
-    }
-    const total = bars.reduce((a, b) => a + b.amount, 0);
-    const prevTotal = sumSpendsBetween(spends, subDays(t, 13), subDays(t, 7));
-    return { bars, total, prevTotal, periodLabel: "in the last 7 days", prevLabel: "the 7 days before" };
-  }
+  const weekly = range === "month";
+  const start = weekly
+    ? subDays(startOfWeek(today, { weekStartsOn: weekStart === "monday" ? 1 : 0 }), 21)
+    : subDays(today, 6);
+  const step = weekly ? 7 : 1;
 
-  // month: last 4 weeks
-  const bars: BarDatum[] = [];
-  for (let w = 3; w >= 0; w--) {
-    const end = subDays(t, w * 7);
-    const start = subDays(end, 6);
-    bars.push({
-      label: w === 0 ? "This week" : w === 1 ? "Last week" : `${w} weeks ago`,
-      sublabel: `${format(start, "MMM d")}–${format(end, "MMM d")}`,
-      amount: sumSpendsBetween(spends, start, end),
-    });
-  }
-  const total = bars.reduce((a, b) => a + b.amount, 0);
-  const prevTotal = sumSpendsBetween(spends, subDays(t, 55), subDays(t, 28));
-  return { bars, total, prevTotal, periodLabel: "in the last 4 weeks", prevLabel: "the 4 weeks before" };
+  const bars = Array.from({ length: weekly ? 4 : 7 }, (_, i): Bar => {
+    const from = addDays(start, i * step);
+    const inBar = between(from, addDays(from, step - 1));
+    return {
+      label: format(from, weekly ? "MMM d" : "EEE"),
+      title: weekly ? `Week of ${format(from, "MMM d")}` : format(from, "EEE, MMM d"),
+      amount: sum(inBar),
+      spends: inBar,
+    };
+  });
+
+  const back = weekly ? 28 : 7;
+  return {
+    bars,
+    total: sum(between(start, today)),
+    prevTotal: sum(between(subDays(start, back), subDays(today, back))),
+    days: differenceInCalendarDays(today, start) + 1,
+  };
+}
+
+/** A round number for the top of the chart, with a round number halfway. */
+export function chartTop(highest: number): number {
+  const unit = 10 ** Math.max(1, Math.floor(Math.log10(Math.max(1, highest))));
+  return unit * [1, 2, 3, 4, 5, 6, 8, 10].find((n) => n * unit >= highest)!;
 }

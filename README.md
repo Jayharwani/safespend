@@ -1,10 +1,10 @@
-# SafeSpend
+# Headroom
 
-**Can I spend right now?** — A forward-looking budgeting app that tells you what's truly free to spend before your next paycheck.
+Know what you can really spend before payday: your balance, minus the bills still to come.
 
-No categories. No receipt sorting. Just balance − upcoming bills = safe to spend.
+Everything stays on the phone. There is no account, no server and no bank link.
 
-## Run locally
+## Run it
 
 ```bash
 npm install
@@ -13,16 +13,11 @@ npm run dev
 
 Open [http://localhost:5173](http://localhost:5173).
 
-## Screens
+## How it's put together
 
-1. **Setup** — 3-step first-run flow (balance → pay → bills)
-2. **Today** — Hero screen with safe-to-spend number, daily allowance, balance chart, and upcoming bills
-3. **Entry sheet** — Reusable bottom sheet for logging spends, bills, or income
+- **The stack** (`src/components/Stack.tsx`): your balance, your bills and what is left, as one pile of plates. It is mounted once in `src/App.tsx` and only changes pose, so the intro, setup and Home are the same object.
+- **The forecast** (`src/lib/finance.ts`): what is safe to spend, and what counts before payday.
+- **Storage** (`src/lib/db.ts`): one record in IndexedDB.
+- **App icon**: `node scripts/gen-icons.mjs` redraws every icon and launch image.
 
-## Demo scenarios
-
-Tap the gear icon → **Preview scenarios** to load the worked examples:
-
-- **Healthy ($1,200)** → $885 safe, ~$59/day
-- **Tight ($400)** → $85 safe, amber warning
-- **Over budget ($200)** → red alert before payday
+The design rules and the working reference are in `design/`.

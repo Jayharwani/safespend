@@ -1,23 +1,38 @@
-import { format } from "date-fns";
 import { PlusIcon } from "@phosphor-icons/react";
-import type { AppData, Bill, BudgetProjection } from "../types";
+import type { AppData, BudgetProjection, UpcomingBill } from "../types";
 import { formatMoney } from "../lib/finance";
-import type { EditTarget } from "./EditSheet";
+import { OFTEN } from "./EntrySheet";
 import { FREQUENCIES } from "./Fields";
 import Row, { DateTile } from "./Row";
 
 interface PlanScreenProps {
   data: AppData;
   projection: BudgetProjection;
-  onEdit: (target: EditTarget) => void;
+  onBalance: () => void;
+  onPaycheck: () => void;
+  onBill: (bill: UpcomingBill) => void;
+  onAddBill: () => void;
 }
 
-const ordinal = (day: number) => format(new Date(2024, 0, day), "do");
+export default function PlanScreen({ data, projection, onBalance, onPaycheck, onBill, onAddBill }: PlanScreenProps) {
+  const { upcomingBills, laterBills, nextPayday, totalBillsBeforePayday } = projection;
+  const often = FREQUENCIES.find((f) => f.value === data.payFrequency)?.label;
 
-export default function PlanScreen({ data, projection, onEdit }: PlanScreenProps) {
-  const often = FREQUENCIES.find((f) => f.value === data.payFrequency)?.label ?? "";
-  const monthly = data.bills.reduce((s, b) => s + b.amount, 0);
-  const newBill = (): Bill => ({ id: "", name: "", amount: 0, dayOfMonth: 1 });
+  const list = (bills: UpcomingBill[]) => (
+    <ul className="list">
+      {bills.map((bill) => (
+        <li key={bill.id}>
+          <Row
+            lead={<DateTile date={bill.date} />}
+            title={bill.name || "Unnamed bill"}
+            sub={bill.oneOff ? OFTEN.once : OFTEN.monthly}
+            value={formatMoney(bill.amount)}
+            onClick={() => onBill(bill)}
+          />
+        </li>
+      ))}
+    </ul>
+  );
 
   return (
     <>
@@ -27,62 +42,42 @@ export default function PlanScreen({ data, projection, onEdit }: PlanScreenProps
 
       <ul className="list">
         <li>
-          <Row
-            title="In your account"
-            value={formatMoney(data.balance)}
-            onClick={() => onEdit({ kind: "balance", balance: data.balance })}
-          />
+          <Row title="In your account" value={formatMoney(data.balance)} onClick={onBalance} />
         </li>
         <li>
           <Row
-            lead={<DateTile date={projection.nextPayday} />}
+            lead={<DateTile date={nextPayday} />}
             title="Paycheck"
             sub={often}
             value={formatMoney(data.payAmount)}
-            onClick={() =>
-              onEdit({
-                kind: "paycheck",
-                payAmount: data.payAmount,
-                payFrequency: data.payFrequency,
-                nextPayday: format(projection.nextPayday, "yyyy-MM-dd"),
-              })
-            }
+            onClick={onPaycheck}
           />
         </li>
       </ul>
 
       <div className="sect">
-        <h2>Monthly bills</h2>
-        {data.bills.length > 0 && <span className="val num">{formatMoney(monthly)}</span>}
+        <h2>Bills before payday</h2>
+        <span className="val num">{formatMoney(totalBillsBeforePayday)}</span>
       </div>
-      {data.bills.length === 0 ? (
-        <p className="muted" style={{ margin: "0 8px" }}>
-          Add the regulars, like rent, phone and insurance. Headroom sets that money aside before telling you
-          what's safe.
-        </p>
-      ) : (
-        <ul className="list">
-          {data.bills.map((bill) => (
-            <li key={bill.id}>
-              <Row
-                title={bill.name || "Unnamed bill"}
-                sub={`Due on the ${ordinal(bill.dayOfMonth)}`}
-                value={formatMoney(bill.amount)}
-                onClick={() => onEdit({ kind: "bill", bill })}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
+      {upcomingBills.length > 0 && list(upcomingBills)}
       <button
         type="button"
         className="btn btn--soft"
-        style={{ marginTop: 14 }}
-        onClick={() => onEdit({ kind: "bill", bill: newBill() })}
+        style={{ marginTop: upcomingBills.length ? 14 : 0 }}
+        onClick={onAddBill}
       >
         <PlusIcon weight="bold" />
         Add a bill
       </button>
+
+      {laterBills.length > 0 && (
+        <>
+          <div className="sect">
+            <h2>After payday</h2>
+          </div>
+          {list(laterBills)}
+        </>
+      )}
     </>
   );
 }

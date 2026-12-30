@@ -1,12 +1,17 @@
 import { useEffect } from "react";
 import { motion } from "framer-motion";
-import { springSoft } from "../lib/motion";
+import { slide } from "../lib/motion";
 
-export default function Toast({ message, onDone }: { message: string; onDone: () => void }) {
+export interface ToastMessage {
+  text: string;
+  undo?: () => void;
+}
+
+export default function Toast({ text, undo, onDone }: ToastMessage & { onDone: () => void }) {
   useEffect(() => {
-    const t = setTimeout(onDone, 2600);
+    const t = setTimeout(onDone, 4000);
     return () => clearTimeout(t);
-  }, [message, onDone]);
+  }, [onDone]);
 
   return (
     <motion.div
@@ -15,9 +20,20 @@ export default function Toast({ message, onDone }: { message: string; onDone: ()
       initial={{ opacity: 0, y: 30 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: 30 }}
-      transition={springSoft}
+      transition={{ ...slide, duration: 0.36 }}
     >
-      {message}
+      <span>{text}</span>
+      {undo && (
+        <button
+          type="button"
+          onClick={() => {
+            undo();
+            onDone();
+          }}
+        >
+          Undo
+        </button>
+      )}
     </motion.div>
   );
 }
