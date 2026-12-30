@@ -38,12 +38,22 @@ export interface AppData {
   setupComplete: boolean;
   currency: CurrencyCode;
   weekStart: WeekStart;
+  /** Set while the app is showing the built-in example. */
+  sample?: boolean;
 }
 
-export type OverlayScreen = "insights" | "payday" | null;
+export interface UpcomingBill {
+  /** The id of the monthly bill or one-time entry it comes from. */
+  id: string;
+  oneOff: boolean;
+  name: string;
+  amount: number;
+  date: Date;
+  dateLabel: string;
+}
 
 export type BudgetStatus = "healthy" | "tight" | "over";
-export type TabId = "today" | "plan" | "menu";
+export type TabId = "home" | "plan" | "menu";
 
 export interface DayProjection {
   date: Date;
@@ -60,7 +70,7 @@ export interface BudgetProjection {
   nextPayday: Date;
   paydayLabel: string;
   totalBillsBeforePayday: number;
-  upcomingBills: { name: string; amount: number; date: Date; dateLabel: string }[];
+  upcomingBills: UpcomingBill[];
   status: BudgetStatus;
   lowestBalance: number;
   lowestBalanceDate: Date | null;

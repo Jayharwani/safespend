@@ -15,6 +15,7 @@ import type {
   BudgetStatus,
   CurrencyCode,
   DayProjection,
+  UpcomingBill,
 } from "../types";
 
 function nextOccurrence(dayOfMonth: number, from: Date): Date {
@@ -34,6 +35,9 @@ function nextOccurrence(dayOfMonth: number, from: Date): Date {
 
   return candidate;
 }
+
+/** When a monthly bill next falls due. */
+export const billDate = (dayOfMonth: number, today = new Date()) => nextOccurrence(dayOfMonth, today);
 
 function getNextPayday(data: AppData, today: Date): Date {
   // parseISO reads a bare date as local midnight; new Date() would read it as
@@ -62,12 +66,14 @@ export function projectBudget(data: AppData, today = new Date()): BudgetProjecti
   const nextPayday = getNextPayday(data, todayStart);
   const daysUntilPayday = differenceInCalendarDays(nextPayday, todayStart);
 
-  const upcomingBills: { name: string; amount: number; date: Date; dateLabel: string }[] = [];
+  const upcomingBills: UpcomingBill[] = [];
 
   for (const bill of data.bills) {
     const date = nextOccurrence(bill.dayOfMonth, todayStart);
     if (isBefore(date, nextPayday)) {
       upcomingBills.push({
+        id: bill.id,
+        oneOff: false,
         name: bill.name,
         amount: bill.amount,
         date,
@@ -85,6 +91,8 @@ export function projectBudget(data: AppData, today = new Date()): BudgetProjecti
       isBefore(date, nextPayday)
     ) {
       upcomingBills.push({
+        id: entry.id,
+        oneOff: true,
         name: entry.name,
         amount: entry.amount,
         date,
@@ -97,7 +105,8 @@ export function projectBudget(data: AppData, today = new Date()): BudgetProjecti
 
   const totalBillsBeforePayday = upcomingBills.reduce((sum, b) => sum + b.amount, 0);
   const safeToSpend = data.balance - totalBillsBeforePayday;
-  const dailyAllowance = daysUntilPayday > 0 ? safeToSpend / daysUntilPayday : safeToSpend;
+  // Always rounded down, so the days never add up to more than there is.
+  const dailyAllowance = Math.floor(safeToSpend / Math.max(1, daysUntilPayday));
 
   const chartData: DayProjection[] = [];
   let runningBalance = data.balance;

@@ -1,167 +1,195 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { addDays, format } from "date-fns";
-import { ArrowLeftIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
-import type { AppData, Bill, PayFrequency } from "../types";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { format } from "date-fns";
+import { ArrowLeftIcon, PlusIcon } from "@phosphor-icons/react";
+import type { AppData, PayFrequency } from "../types";
 import { generateId } from "../lib/storage";
-import { BigMoneyInput, clampDay, DateInput, DayInput, Field, FREQUENCY_OPTIONS, MoneyInput, TextInput } from "./Fields";
+import { billDate } from "../lib/finance";
+import { BigMoneyInput, clampDay, DateInput, DayInput, Field, FREQUENCY_OPTIONS, MoneyInput } from "./Fields";
 import Segmented from "./Segmented";
 
+export type SetupStep = 1 | 2 | 3;
+
+/** What's been typed so far. The stack above the form shows it live. */
+export interface SetupDraft {
+  balance: string;
+  payAmount: string;
+  nextPayday: string;
+  payFrequency: PayFrequency;
+  bills: AppData["bills"];
+}
+
 interface SetupFlowProps {
-  onComplete: (data: Partial<AppData>) => void;
+  /** null while setup isn't showing, including as it fades out. */
+  step: SetupStep | null;
+  draft: SetupDraft;
+  setDraft: (patch: Partial<SetupDraft>) => void;
+  nextPayday: Date;
+  /** Little room (see isLow), so the stack above is small. */
+  low: boolean;
+  onStep: (step: SetupStep | 0) => void;
+  onFinish: (bills: AppData["bills"]) => void;
 }
 
-interface DraftBill {
-  id: string;
-  name: string;
-  amount: string;
-  day: string;
-}
+const TITLES = { 1: "What’s in your account?", 2: "When is payday?", 3: "Which bills are coming?" };
+const COMMON = ["Rent", "Wifi", "Phone", "Insurance", "Car"];
 
-const TITLES = ["What's in your account?", "When is payday?", "Which bills are coming?"];
-const EXAMPLES = ["Rent", "Wifi", "Phone", "Insurance", "Car"];
+export default function SetupFlow({ step, draft, setDraft, nextPayday, low, onStep, onFinish }: SetupFlowProps) {
+  const shown = useRef<SetupStep>(1);
+  if (step) shown.current = step;
+  const at = shown.current;
 
-const draft = (): DraftBill => ({ id: generateId(), name: "", amount: "", day: "1" });
-
-export default function SetupFlow({ onComplete }: SetupFlowProps) {
-  const [step, setStep] = useState(0);
-  const [balance, setBalance] = useState("");
-  const [payAmount, setPayAmount] = useState("");
-  const [nextPayday, setNextPayday] = useState(format(addDays(new Date(), 14), "yyyy-MM-dd"));
-  const [payFrequency, setPayFrequency] = useState<PayFrequency>("fortnightly");
-  const [drafts, setDrafts] = useState<DraftBill[]>(() => [draft()]);
+  const [name, setName] = useState(COMMON[0]);
+  const [amount, setAmount] = useState("");
+  const [day, setDay] = useState("");
+  const [said, setSaid] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
-  const moved = useRef(false);
+  const billRow = useRef<HTMLDivElement>(null);
 
-  const bills: Bill[] = useMemo(
-    () =>
-      drafts
-        .filter((b) => b.name.trim() && Number(b.amount) > 0)
-        .map((b) => ({ id: b.id, name: b.name.trim(), amount: Number(b.amount), dayOfMonth: clampDay(b.day) })),
-    [drafts]
-  );
-
-  const ready = [
-    balance !== "" && Number(balance) >= 0,
-    Number(payAmount) > 0 && nextPayday !== "",
-    true,
-  ][step];
-
-  // Read the new question out when the step changes, but not on first load.
+  // Read each new question out, without opening the keyboard over it.
   useEffect(() => {
-    if (!moved.current) return;
-    window.scrollTo(0, 0);
-    heading.current?.focus({ preventScroll: true });
+    if (step) heading.current?.focus({ preventScroll: true });
   }, [step]);
 
-  const go = (n: number) => {
-    moved.current = true;
-    setStep(n);
+  // Keep the field being typed in above the keyboard.
+  useEffect(() => {
+    if (step && low) document.activeElement?.scrollIntoView({ block: "nearest" });
+  }, [low, step]);
+
+  const ready =
+    at === 1
+      ? draft.balance !== "" && Number(draft.balance) >= 0
+      : at === 2
+        ? Number(draft.payAmount) > 0
+        : true;
+
+  const withBill = () => {
+    if (!(Number(amount) > 0)) return null;
+    const bill = {
+      id: draft.bills.find((b) => b.name === name)?.id ?? generateId(),
+      name,
+      amount: Number(amount),
+      dayOfMonth: clampDay(day),
+    };
+    return { bill, bills: [...draft.bills.filter((b) => b.name !== name), bill] };
   };
 
-  const next = (e: React.FormEvent) => {
+  const addBill = () => {
+    const next = withBill();
+    if (!next) {
+      billRow.current?.querySelector("input")?.focus();
+      return;
+    }
+    const due = billDate(next.bill.dayOfMonth);
+    setDraft({ bills: next.bills });
+    setSaid(
+      due < nextPayday
+        ? `${name} set aside for ${format(due, "MMM d")}`
+        : `${name} saved. It is due after payday, so it does not count yet.`
+    );
+    setAmount("");
+    setDay("");
+    // Move on, so typing the next bill doesn't replace this one.
+    setName(COMMON.find((n) => !next.bills.some((b) => b.name === n)) ?? name);
+  };
+
+  const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!ready) return;
-    if (step < 2) go(step + 1);
-    else onComplete({ balance: Number(balance), payAmount: Number(payAmount), nextPayday, payFrequency, bills });
+    if (!step || !ready) return;
+    if (step < 3) onStep((step + 1) as SetupStep);
+    // A bill that was typed but not added yet still counts.
+    else onFinish(withBill()?.bills ?? draft.bills);
   };
 
-  const patch = (id: string, p: Partial<DraftBill>) =>
-    setDrafts((all) => all.map((b) => (b.id === id ? { ...b, ...p } : b)));
-
+  const slot = step ? "slot on" : "slot";
   return (
-    <form className="screen screen--full" role="main" onSubmit={next}>
-      <div className="head">
-        {step > 0 && (
-          <button
-            type="button"
-            className="ibtn"
-            style={{ marginLeft: -12 }}
-            onClick={() => go(step - 1)}
-            aria-label="Back"
-          >
-            <ArrowLeftIcon />
-          </button>
-        )}
-        <div className="bars" role="img" aria-label={`Step ${step + 1} of 3`}>
-          {TITLES.map((t, i) => (
-            <i key={t} className={i <= step ? "d" : undefined} />
+    <form style={{ display: "contents" }} onSubmit={submit} aria-label="Setup" inert={!step}>
+      <div className={`${slot} slot--bar`}>
+        <button
+          type="button"
+          className="ibtn"
+          style={{ marginLeft: -12 }}
+          onClick={() => onStep((at - 1) as SetupStep | 0)}
+          aria-label="Back"
+        >
+          <ArrowLeftIcon />
+        </button>
+        <div className="bars" role="img" aria-label={`Step ${at} of 3`}>
+          {[1, 2, 3].map((n) => (
+            <i key={n} className={step && n <= at ? "d" : undefined} />
           ))}
         </div>
       </div>
 
-      <div key={step} className="enter">
+      <div className={`${slot} slot--form`} style={{ top: `calc(var(--safe-t) + ${low ? 150 : 282}px)` }}>
         <h1 ref={heading} tabIndex={-1} style={{ outline: "none" }}>
-          {TITLES[step]}
+          {TITLES[at]}
         </h1>
 
-        {step === 0 && (
+        {at === 1 && (
           <>
             <p className="muted" style={{ margin: "6px 0 14px" }}>
               A rough number is fine.
             </p>
-            <BigMoneyInput label="Account balance" value={balance} onChange={setBalance} autoFocus />
+            <BigMoneyInput label="Account balance" value={draft.balance} onChange={(balance) => setDraft({ balance })} />
           </>
         )}
 
-        {step === 1 && (
+        {at === 2 && (
           <>
             <div className="row2" style={{ marginTop: 20 }}>
-              <Field label="Payday">{(id) => <DateInput id={id} value={nextPayday} onChange={setNextPayday} />}</Field>
+              <Field label="Payday">
+                {(id) => <DateInput id={id} value={draft.nextPayday} onChange={(d) => setDraft({ nextPayday: d })} />}
+              </Field>
               <Field label="Amount">
-                {(id) => <MoneyInput id={id} value={payAmount} onChange={setPayAmount} placeholder="2400" />}
+                {(id) => (
+                  <MoneyInput
+                    id={id}
+                    value={draft.payAmount}
+                    onChange={(payAmount) => setDraft({ payAmount })}
+                    placeholder="2400"
+                  />
+                )}
               </Field>
             </div>
             <div style={{ marginTop: 16 }}>
               <p className="label">How often</p>
-              <Segmented label="How often" options={FREQUENCY_OPTIONS} value={payFrequency} onChange={setPayFrequency} />
+              <Segmented
+                label="How often"
+                options={FREQUENCY_OPTIONS}
+                value={draft.payFrequency}
+                onChange={(payFrequency) => setDraft({ payFrequency })}
+              />
             </div>
           </>
         )}
 
-        {step === 2 && (
-          <div style={{ display: "grid", gap: 20, marginTop: 20 }}>
-            {drafts.map((b, i) => (
-              <div key={b.id} role="group" aria-label={b.name || `Bill ${i + 1}`} style={{ display: "grid", gap: 10 }}>
-                <div style={{ display: "flex", gap: 4 }}>
-                  <TextInput
-                    label="Bill name"
-                    placeholder={EXAMPLES[i % EXAMPLES.length]}
-                    value={b.name}
-                    onChange={(v) => patch(b.id, { name: v })}
-                  />
-                  {drafts.length > 1 && (
-                    <button
-                      type="button"
-                      className="ibtn"
-                      style={{ height: 58 }}
-                      aria-label={`Remove ${b.name || `bill ${i + 1}`}`}
-                      onClick={() => setDrafts(drafts.filter((d) => d.id !== b.id))}
-                    >
-                      <TrashIcon />
-                    </button>
-                  )}
-                </div>
-                <div className="row2">
-                  <Field label="Amount">
-                    {(id) => <MoneyInput id={id} value={b.amount} onChange={(v) => patch(b.id, { amount: v })} />}
-                  </Field>
-                  <Field label="Day of month">
-                    {(id) => <DayInput id={id} value={b.day} onChange={(v) => patch(b.id, { day: v })} />}
-                  </Field>
-                </div>
-              </div>
-            ))}
-            <button type="button" className="btn2" onClick={() => setDrafts([...drafts, draft()])}>
+        {at === 3 && (
+          <>
+            <div className="chips" role="group" aria-label="Bill" style={{ marginTop: 18, marginBottom: 16 }}>
+              {COMMON.map((n) => (
+                <button key={n} type="button" aria-pressed={n === name} onClick={() => setName(n)}>
+                  {n}
+                </button>
+              ))}
+            </div>
+            <div className="row2" ref={billRow}>
+              <Field label={`${name} amount`}>{(id) => <MoneyInput id={id} value={amount} onChange={setAmount} />}</Field>
+              <Field label="Day of month">{(id) => <DayInput id={id} value={day} onChange={setDay} />}</Field>
+            </div>
+            <button type="button" className="btn2" style={{ marginTop: 8 }} onClick={addBill}>
               <PlusIcon weight="bold" />
-              Add another bill
+              Add this bill
             </button>
-          </div>
+            <p className="muted small" role="status" style={{ textAlign: "center", minHeight: 21 }}>
+              {said}
+            </p>
+          </>
         )}
       </div>
 
-      <div style={{ marginTop: "auto", paddingTop: 24 }}>
+      <div className={`${slot} slot--bottom`}>
         <button type="submit" disabled={!ready} className="btn">
-          {step < 2 ? "Continue" : "Finish"}
+          {at === 3 ? "Finish" : "Continue"}
         </button>
       </div>
     </form>

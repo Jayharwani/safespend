@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Bill, PayFrequency } from "../types";
+import type { Bill, OneOffEntry, PayFrequency } from "../types";
 import { BigMoneyInput, clampDay, DateInput, DayInput, Field, FREQUENCY_OPTIONS, TextInput } from "./Fields";
 import Segmented from "./Segmented";
 import Sheet from "./Sheet";
@@ -7,7 +7,8 @@ import Sheet from "./Sheet";
 export type EditTarget =
   | { kind: "balance"; balance: number }
   | { kind: "paycheck"; payAmount: number; payFrequency: PayFrequency; nextPayday: string }
-  | { kind: "bill"; bill: Bill };
+  | { kind: "bill"; bill: Bill }
+  | { kind: "oneOff"; entry: OneOffEntry };
 
 interface EditSheetProps {
   target: EditTarget | null;
@@ -16,12 +17,14 @@ interface EditSheetProps {
   onSavePaycheck: (p: { payAmount: number; payFrequency: PayFrequency; nextPayday: string }) => void;
   onSaveBill: (bill: Bill) => void;
   onDeleteBill: (id: string) => void;
+  onSaveOneOff: (entry: OneOffEntry) => void;
+  onDeleteOneOff: (id: string) => void;
 }
 
 function titleFor(t: EditTarget): string {
   if (t.kind === "balance") return "Your balance";
   if (t.kind === "paycheck") return "Your paycheck";
-  return t.bill.id ? "Edit bill" : "Add a bill";
+  return t.kind === "oneOff" || t.bill.id ? "Edit bill" : "Add a bill";
 }
 
 export default function EditSheet({ target, onClose, ...save }: EditSheetProps) {
@@ -39,18 +42,21 @@ function EditForm({
   onSavePaycheck,
   onSaveBill,
   onDeleteBill,
+  onSaveOneOff,
+  onDeleteOneOff,
 }: EditSheetProps & { target: EditTarget }) {
   const bill = target.kind === "bill" ? target.bill : null;
   const pay = target.kind === "paycheck" ? target : null;
-  const start = target.kind === "balance" ? target.balance : pay ? pay.payAmount : bill!.amount;
+  const oneOff = target.kind === "oneOff" ? target.entry : null;
+  const start = target.kind === "balance" ? target.balance : (pay?.payAmount ?? bill?.amount ?? oneOff!.amount);
 
   const [amount, setAmount] = useState(start ? String(start) : "");
-  const [name, setName] = useState(bill?.name ?? "");
+  const [name, setName] = useState(bill?.name ?? oneOff?.name ?? "");
   const [day, setDay] = useState(String(bill?.dayOfMonth ?? 1));
   const [freq, setFreq] = useState<PayFrequency>(pay?.payFrequency ?? "fortnightly");
-  const [date, setDate] = useState(pay?.nextPayday ?? "");
+  const [date, setDate] = useState(pay?.nextPayday ?? oneOff?.date ?? "");
 
-  const valid = bill
+  const valid = bill || oneOff
     ? name.trim() !== "" && Number(amount) > 0
     : amount !== "" && Number.isFinite(Number(amount)) && (!pay || date !== "");
 
@@ -58,6 +64,7 @@ function EditForm({
     e.preventDefault();
     if (!valid) return;
     if (bill) onSaveBill({ id: bill.id, name: name.trim(), amount: Number(amount), dayOfMonth: clampDay(day) });
+    else if (oneOff) onSaveOneOff({ ...oneOff, name: name.trim(), amount: Number(amount), date });
     else if (pay) onSavePaycheck({ payAmount: Number(amount), payFrequency: freq, nextPayday: date });
     else onSaveBalance(Number(amount));
     onClose();
@@ -80,6 +87,13 @@ function EditForm({
         </>
       )}
 
+      {oneOff && (
+        <div className="row2">
+          <Field label="Name">{(id) => <TextInput id={id} value={name} onChange={setName} />}</Field>
+          <Field label="Due">{(id) => <DateInput id={id} value={date} onChange={setDate} short />}</Field>
+        </div>
+      )}
+
       {pay && (
         <>
           <div>
@@ -94,13 +108,14 @@ function EditForm({
         <button type="submit" disabled={!valid} className="btn">
           {bill && !bill.id ? "Add bill" : "Save"}
         </button>
-        {bill?.id && (
+        {(bill?.id || oneOff) && (
           <button
             type="button"
             className="btn2 btn2--short"
             style={{ marginTop: 4 }}
             onClick={() => {
-              onDeleteBill(bill.id);
+              if (oneOff) onDeleteOneOff(oneOff.id);
+              else onDeleteBill(bill!.id);
               onClose();
             }}
           >

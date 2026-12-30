@@ -41,7 +41,7 @@ interface InputProps {
 export function BigMoneyInput({ value, onChange, id, label, placeholder = "0", autoFocus }: InputProps) {
   // Shrinks once the amount would no longer fit the line.
   const ems = Math.max(value.length, 3) * 0.62 + 0.7;
-  const fontSize = `min(64px, calc((min(100vw, 430px) - 48px) / ${ems}))`;
+  const fontSize = `min(64px, calc((100cqw - 48px) / ${ems}))`;
   return (
     <div className="money num" style={{ fontSize, alignItems: "center" }}>
       <span aria-hidden="true">{currencySymbol()}</span>
@@ -104,7 +104,8 @@ export function DateInput({ value, onChange, id, short }: InputProps & { short?:
     <div className="box box--date">
       <span>{text}</span>
       <CalendarBlankIcon />
-      <input id={id} type="date" value={value} onChange={(e) => onChange(e.target.value)} />
+      {/* Clearing the picker keeps the last date: every date here is needed. */}
+      <input id={id} type="date" value={value} onChange={(e) => e.target.value && onChange(e.target.value)} />
     </div>
   );
 }
@@ -124,7 +125,7 @@ export function DayInput({ value, onChange, id, label }: InputProps) {
         placeholder="1"
         onFocus={(e) => e.target.select()}
         onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, 2))}
-        onBlur={() => onChange(String(clampDay(value)))}
+        onBlur={() => value && onChange(String(clampDay(value)))}
       />
     </div>
   );

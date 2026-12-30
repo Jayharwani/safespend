@@ -38,8 +38,6 @@ function SheetBody({ title, onClose, children }: Omit<SheetProps, "open">) {
 
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
-    const root = document.documentElement;
-    root.style.overflow = "hidden";
     const el = panel.current;
     if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
 
@@ -61,7 +59,6 @@ function SheetBody({ title, onClose, children }: Omit<SheetProps, "open">) {
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
-      root.style.overflow = "";
       opener?.focus?.({ preventScroll: true });
     };
   }, []);

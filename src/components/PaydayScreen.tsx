@@ -9,15 +9,15 @@ interface PaydayScreenProps {
 export default function PaydayScreen({ projection, onDismiss }: PaydayScreenProps) {
   const shown = formatMoney(Math.max(0, projection.safeToSpend));
   return (
-    <main className="screen screen--full">
+    <>
       <div className="head">
         <h1>It's payday</h1>
       </div>
       <p style={{ fontSize: 17, fontWeight: 500 }}>Safe to spend until {projection.paydayLabel}</p>
-      <p className={shown.length > 6 ? "big big--long num" : "big num"}>{shown}</p>
-      <button type="button" onClick={onDismiss} className="btn" style={{ marginTop: "auto" }}>
+      <p className="big num" style={{ margin: "8px 0 28px -4px" }}>{shown}</p>
+      <button type="button" onClick={onDismiss} className="btn">
         Go to Home
       </button>
-    </main>
+    </>
   );
 }

@@ -1,8 +1,9 @@
 import { useRef, useState } from "react";
-import { BellIcon, ChartBarIcon, DownloadSimpleIcon, TrashIcon, UploadSimpleIcon } from "@phosphor-icons/react";
+import { BellIcon, ChartBarIcon, DownloadSimpleIcon, StackIcon, TrashIcon, UploadSimpleIcon } from "@phosphor-icons/react";
 import type { AppData, CurrencyCode, WeekStart } from "../types";
 import { type NotifyState, needsInstallForNotify } from "../lib/notify";
 import { CURRENCIES } from "../lib/finance";
+import InstallRow from "./InstallRow";
 import Row from "./Row";
 import Segmented from "./Segmented";
 
@@ -21,6 +22,7 @@ interface MenuScreenProps {
   onSetWeekStart: (w: WeekStart) => void;
   onLoadDemo: (scenario: "healthy" | "tight" | "danger") => void;
   onPreviewPayday: () => void;
+  onClearSample: () => void;
 }
 
 const DEMOS = [
@@ -59,6 +61,16 @@ export default function MenuScreen(props: MenuScreenProps) {
       </div>
 
       <ul className="list">
+        {data.sample && (
+          <li>
+            <Row
+              lead={<StackIcon />}
+              title="Clear sample numbers"
+              sub="Start again with your own"
+              onClick={props.onClearSample}
+            />
+          </li>
+        )}
         <li>
           <Row
             lead={<ChartBarIcon />}
@@ -67,6 +79,7 @@ export default function MenuScreen(props: MenuScreenProps) {
             onClick={props.onOpenInsights}
           />
         </li>
+        <InstallRow />
         {needsInstall ? (
           <li>
             <Row

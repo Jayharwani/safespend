@@ -26,7 +26,7 @@ export default function InsightsScreen({ data, onBack }: { data: AppData; onBack
         : `${formatMoney(Math.abs(delta))} ${delta < 0 ? "less" : "more"} than ${agg.prevLabel}`;
 
   return (
-    <main className="screen screen--full">
+    <>
       <div className="head">
         <button type="button" onClick={onBack} className="ibtn" style={{ marginLeft: -12 }} aria-label="Back to menu">
           <ArrowLeftIcon />
@@ -89,6 +89,6 @@ export default function InsightsScreen({ data, onBack }: { data: AppData; onBack
           </button>
         ))}
       </div>
-    </main>
+    </>
   );
 }
